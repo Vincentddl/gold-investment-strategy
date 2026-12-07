@@ -1,6 +1,8 @@
 # 黄金策略研究与纸面执行
 
-这是第八轮 8H 的本地 Git 归档草案。冻结参数、原研究源码、隔离回放和数据证据校验保留各自版本。策略判断和证据边界见 [八轮策略成熟度](docs/strategy-assessment.md)。
+**先看 [最新版黄金投资策略](STRATEGY.md)**，其中汇总了 v3.0-beta 的信号、黄金预算内的仓位规则、CNY 执行门禁和验证进度。
+
+本仓库归档第八轮的冻结参数、原研究源码、隔离回放和数据证据校验。策略判断和证据边界见 [八轮策略成熟度](docs/strategy-assessment.md)。
 
 | 目录 | 用途 |
 |---|---|
@@ -15,7 +17,7 @@
 ```powershell
 py -m pip install -r requirements.txt
 py tools/run_checks.py
-py tools/restore_artifacts.py --backup "D:\Gold_Strategy_Backup\Gold_Strategy_8H_Local_Backup_20261207_180232.zip"
+py tools/restore_artifacts.py --backup "<本地备份 ZIP 路径>"
 py tools/run_checks.py --with-artifacts
 ```
 
