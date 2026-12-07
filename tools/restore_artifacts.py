@@ -43,7 +43,7 @@ def restore(archive):
             relative=member.removeprefix("Workspace/")
             if relative not in FILES and not relative.startswith(FOLDERS):
                 continue
-            path=(ROOT/relative).resolve()
+            path=(ROOT/"engine"/relative).resolve()
             if not path.is_relative_to(ROOT) or ".git" in path.relative_to(ROOT).parts:
                 raise ValueError(f"invalid restore target: {relative}")
             payload=main.read(member)

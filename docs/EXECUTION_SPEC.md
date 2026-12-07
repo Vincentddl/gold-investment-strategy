@@ -1,6 +1,6 @@
 # v3.0-beta 公式化执行规格
 
-本页逐步对应 [G5–G6 信号](../G7_validation/inputs/Gold_Stage8G_Hotfix/integration.py)、[SQLite 成交及记账](../G7_validation/inputs/Gold_Stage8G_Hotfix/core.py)和 [G7.8 数据门禁](../G7_8/cny_pilot.py)。公式沿用已冻结规则和 CNY 纸面执行参数。下面的成交为模拟计算。
+本页逐步对应 [G5–G6 信号](../engine/G7_validation/inputs/Gold_Stage8G_Hotfix/integration.py)、[SQLite 成交及记账](../engine/G7_validation/inputs/Gold_Stage8G_Hotfix/core.py)和 [G7.8 数据门禁](../engine/G7_8/cny_pilot.py)。公式沿用已冻结规则和 CNY 纸面执行参数。下面的成交为模拟计算。
 
 ## 1. 先确定黄金预算和数据口径
 
@@ -119,4 +119,4 @@ py tools/strategy_formula_demo.py
 | 1 | 0.00 | 30.0% | 3,000 | 7.50 | 69,977.50 | 99,977.50 |
 | 2 | 0.25 | 47.5% | 1,700 | 5.00 | 52,964.00 | 99,964.00 |
 
-同一成交回执重跑后，成交笔数保持不变。实际纸面试运行入口见 [G7.8](../G7_8/)，其行情来自真实盘后回执。
+同一成交回执重跑后，成交笔数保持不变。实际纸面试运行入口见 [G7.8](../engine/G7_8/)，其行情来自真实盘后回执。

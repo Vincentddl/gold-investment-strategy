@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "G7_validation/inputs/Gold_Stage8G_Hotfix"))
+sys.path.insert(0, str(ROOT / "engine/G7_validation/inputs/Gold_Stage8G_Hotfix"))
 from integration import Integrated
 
 FIRST_WEEK = date(2025, 1, 4)
