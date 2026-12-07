@@ -14,6 +14,7 @@
 | **我想看知乎原文纠偏后的底层理论** | [黄金投资周期理论（二十章定稿）](docs/THEORY.md) | 覆盖知乎原文公开部分的核心思想，并逐条标注纠偏与扩展 |
 | **我想核对精确数学公式与费用计算** | [公式化执行规格与可复算示例](docs/EXECUTION_SPEC.md) | 从行情到信号、整数份额、佣金滑点、净值的逐式对照 |
 | **我想看策略成熟度与局限边界** | [八轮策略成熟度评估](docs/strategy-assessment.md) | 已验证边界、待前向检验事项与防过拟合声明 |
+| **我想看实盘工程增强与月度影子对比** | [G8 工程优化与影子路线图](docs/OPTIMIZATION_ROADMAP.md) | 长假连续性修复、月度影子账户、闲置现金计息、高溢价买单拦截 |
 | **我想看知乎原文 PDF 与 8 轮研究演进** | [研究档案索引](research/README.md) | 知乎原文 PDF + 53 轮完整研究记录（00—08 轮） |
 
 ---
@@ -33,9 +34,9 @@ gold-investment-strategy/
 
 | 顶层目录 | 职责 | 内部导航 |
 | :--- | :--- | :--- |
-| [`docs/`](docs/) | **策略说明与理论定稿** | `BEGINNER_GUIDE.md`、`THEORY.md`、`EXECUTION_SPEC.md`、`strategy-assessment.md` |
-| [`engine/`](engine/) | **可执行代码与 G7 验收模块** | 见 [engine/README.md](engine/README.md)（含 `G1_G4`、`G5_G6`、`G7_validation`、`G7_6`、`G7_7`、`G7_8`） |
-| [`tools/`](tools/) | **一键测试与复算脚本** | `run_checks.py`、`strategy_formula_demo.py`、`restore_artifacts.py` |
+| [`docs/`](docs/) | **策略说明与理论定稿** | `BEGINNER_GUIDE.md`、`THEORY.md`、`EXECUTION_SPEC.md`、`OPTIMIZATION_ROADMAP.md`、`strategy-assessment.md` |
+| [`engine/`](engine/) | **可执行代码与 G7/G8 模块** | 见 [engine/README.md](engine/README.md)（含 `G1_G4`、`G5_G6`、`G7_validation`、`G7_6`~`G7_8`、`G8_enhanced`） |
+| [`tools/`](tools/) | **一键测试与周度中文助手** | `run_checks.py`、`weekly_assistant.py`、`strategy_formula_demo.py`、`restore_artifacts.py` |
 | [`research/`](research/) | **原文资料与八轮研究日志** | 见 [research/README.md](research/README.md)（`source/zhihu-original.pdf` + `history/00~08`） |
 | [`archive/`](archive/) | **历轮原始归档代码与溯源** | 见 [archive/README.md](archive/README.md)（`legacy/` + `provenance.json`） |
 
@@ -46,10 +47,13 @@ gold-investment-strategy/
 ```powershell
 py -m pip install -r requirements.txt
 
-# 1. 运行全部离线确定性单元测试与对账回归（102 项）
+# 1. 运行全部离线确定性单元测试与对账回归（107 项，含 G8 增强测试）
 py tools/run_checks.py
 
-# 2. 运行两周 CNY 合成行情公式复算示例（现金、份额、费用、净值）
+# 2. 运行 G8 增强版 5 周完整中文演示（含春节休市、B vs B_MONTHLY、现金计息与高溢价拦截）
+py tools/weekly_assistant.py --demo
+
+# 3. 运行两周 CNY 合成行情公式复算示例（现金、份额、费用、净值）
 py tools/strategy_formula_demo.py
 
 # 3. 可选：从本地 8H 备份 ZIP 恢复验收证据后运行完整验收测试

@@ -21,6 +21,7 @@ if __name__=="__main__":
         ("engine/G7_validation/inputs/Gold_Stage8G_Hotfix","test_core","test_integration","test_hotfix"),
         ("engine/G7_6","test_quote_shadow"),
         ("engine/G7_validation","test_replay","test_original_f"),
+        ("engine/G8_enhanced","test_enhanced"),
         ("tools","test_strategy_formula_demo"),
     ]
     if args.with_artifacts:

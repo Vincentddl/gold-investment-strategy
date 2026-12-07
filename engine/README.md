@@ -10,5 +10,6 @@
 | [`G7_6/`](G7_6/) | 518880 备用盘后行情源与异常跳价拦截 | `quote_shadow.py`、`audit_g76.py` |
 | [`G7_7/`](G7_7/) | 上金所 / 上交所官方交易日历与盘后收盘证据门禁 | `availability.py`、`calendar_audit.py`、`audit_g77.py` |
 | [`G7_8/`](G7_8/) | CNY 隔离纸面观察流程与合成演练 | `cny_pilot.py`、`first_week.py`、`rehearse_g78.py` |
+| [`G8_enhanced/`](G8_enhanced/) | 工程执行增强与月度影子对比（长假跨周连续性、现金计息、高溢价买单拦截、`CNY_B_MONTHLY`） | `enhanced_engine.py`、`test_enhanced.py` |
 
 在仓库根目录执行 `py tools/run_checks.py` 可一键运行离线单元测试。
