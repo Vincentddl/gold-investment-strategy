@@ -2,6 +2,8 @@
 
 **先看 [最新版黄金投资策略](STRATEGY.md)**，其中汇总了 v3.0-beta 的信号、黄金预算内的仓位规则、CNY 执行门禁和验证进度。
 
+[研究过程与知乎原文分析](research/README.md)按轮次收录早期对话记录、研究假设、回测结论和参数冻结过程。[完整项目归档](https://github.com/Vincentddl/gold-investment-strategy/releases/tag/research-archive-20261207)提供原始数据、结果包、SQLite 账本和验收证据。
+
 本仓库归档第八轮的冻结参数、原研究源码、隔离回放和数据证据校验。策略判断和证据边界见 [八轮策略成熟度](docs/strategy-assessment.md)。
 
 | 目录 | 用途 |
@@ -12,7 +14,7 @@
 | `G7_8/` | CNY 隔离纸面观察流程和合成演练 |
 | `provenance.json` | 源 ZIP 的 SHA-256 与收录成员清单 |
 
-原始行情、账本、运行时状态、完整聊天记录及归档 ZIP 保存于已核验的 8H 本地备份。调试数据可从备份恢复到 Git 忽略的目录。原始策略参数保留，便携副本的宿主路径由配置提供。
+原始行情、账本、运行时状态、完整聊天记录及归档 ZIP 保存在完整项目归档的附件里，同时有本地备份。调试资料可恢复到 Git 忽略的目录。运行时请核对数据库路径及版本。
 
 ```powershell
 py -m pip install -r requirements.txt
