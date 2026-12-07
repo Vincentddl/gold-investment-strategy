@@ -2,6 +2,8 @@
 
 **先看 [最新版黄金投资策略](STRATEGY.md)**，其中汇总了 v3.0-beta 的信号、黄金预算内的仓位规则、CNY 执行门禁和验证进度。
 
+如果你是初次接触本策略的普通投资者，建议先阅读 **[面向小白的完整逻辑审计与投资指南](docs/BEGINNER_GUIDE.md)**（含通俗原理解读、真实 ETF 历史表现对比、核心风险边界与 5 步落地指南）。
+
 [公式化执行规格与可复算示例](docs/EXECUTION_SPEC.md)覆盖从行情到信号、目标仓位、整数份额、费用、现金和最终净值的整条路径。
 
 [研究过程与知乎原文分析](research/README.md)按轮次收录早期对话记录、研究假设、回测结论和参数冻结过程。[完整项目归档](https://github.com/Vincentddl/gold-investment-strategy/releases/tag/research-archive-20261207)提供原始数据、结果包、SQLite 账本和验收证据。
