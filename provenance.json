@@ -1,0 +1,131 @@
+[
+  {
+    "original_zip": "gold-cycle-strategy-v2.zip",
+    "archive_sha256": "6b7886f2a61c1c535fa1e6e634b5f140ad86ad95dece8a0a7334012462b39e9f",
+    "code_and_docs_members": [
+      "gold-cycle-strategy-v2/SKILL.md",
+      "gold-cycle-strategy-v2/references/model.md",
+      "gold-cycle-strategy-v2/references/theory.md"
+    ]
+  },
+  {
+    "original_zip": "gold-cycle-strategy-v3-beta.zip",
+    "archive_sha256": "24e3d480da85bbac00c461aca1b3e60533738d6e7d8ac49faa9a47d977b171ba",
+    "code_and_docs_members": [
+      "gold-cycle-strategy-v3-beta/SKILL.md",
+      "gold-cycle-strategy-v3-beta/references/stage6-method.md",
+      "gold-cycle-strategy-v3-beta/references/frozen_parameters.json",
+      "gold-cycle-strategy-v3-beta/references/theory.md",
+      "gold-cycle-strategy-v3-beta/references/legacy-v2-model.md"
+    ]
+  },
+  {
+    "original_zip": "gold-backtest-stage1.zip",
+    "archive_sha256": "6a0e29d2881eee9526d19ce9acac0ae3dc5103b35d4c517ae8d9120d8b4edfc7",
+    "code_and_docs_members": [
+      "gold-backtest/README.md",
+      "gold-backtest/backtest.py"
+    ]
+  },
+  {
+    "original_zip": "gold-backtest-stage3.zip",
+    "archive_sha256": "33b657227e826b804f2d7d1cffe1a5444c00f622d839e5d246507fb7ade5e34d",
+    "code_and_docs_members": [
+      "gold-backtest-stage3/stage3.py",
+      "gold-backtest-stage3/README.md"
+    ]
+  },
+  {
+    "original_zip": "gold-backtest-stage4A.zip",
+    "archive_sha256": "72929ab5c7fd393db750abf1c04e5a0d88d3c8d7fe98330fa2a3e59311a2bf48",
+    "code_and_docs_members": [
+      "gold-backtest-stage4A/README.md",
+      "gold-backtest-stage4A/stage4a.py"
+    ]
+  },
+  {
+    "original_zip": "gold-backtest-stage5-factors.zip",
+    "archive_sha256": "519e33beb1d7997343a410487a2af2f9074aff15727a647b5469bb64fd3f2e55",
+    "code_and_docs_members": [
+      "gold-backtest-stage5/README.md",
+      "gold-backtest-stage5/build_factors.py"
+    ]
+  },
+  {
+    "original_zip": "gold-backtest-stage5ABC.zip",
+    "archive_sha256": "a59d21b93150391ad79077754d6e476c2b8bf560ee72925cc178712cc2df686f",
+    "code_and_docs_members": [
+      "gold-backtest-stage5ABC/README.md",
+      "gold-backtest-stage5ABC/run.py"
+    ]
+  },
+  {
+    "original_zip": "gold-backtest-stage5D.zip",
+    "archive_sha256": "4eb6854a4775942b67381db3a5b90185729ae26cbdfd28aa3fbad7e4bdb85e0f",
+    "code_and_docs_members": [
+      "gold-backtest-stage5D/README.md",
+      "gold-backtest-stage5D/run.py"
+    ]
+  },
+  {
+    "original_zip": "gold-backtest-stage6.zip",
+    "archive_sha256": "899a7730e7db2325b234afd9bbe29aae514a3a4ba1c49350aececc6866e09941",
+    "code_and_docs_members": [
+      "gold-backtest-stage6/frozen_parameters.json",
+      "gold-backtest-stage6/README.md",
+      "gold-backtest-stage6/run.py"
+    ]
+  },
+  {
+    "original_zip": "gold-stage8-audit-engine.zip",
+    "archive_sha256": "57babbe9d8991a6ac843e4c294f345e10becc09bb3161872a93a2a0bd5b2d937",
+    "code_and_docs_members": [
+      "frozen_parameters.json",
+      "README.md",
+      "engine.py",
+      "run.py",
+      "test_engine.py",
+      "audit_data.py"
+    ]
+  },
+  {
+    "original_zip": "Gold_Stage8_CDE_Results.zip",
+    "archive_sha256": "7bf14018baa93a1c3dc26a6812c14a20762ee34445e318e783cbb2691cf4b27a",
+    "code_and_docs_members": [
+      "README_results.md",
+      "run_uploaded.py",
+      "engine.py",
+      "compare.py",
+      "frozen_parameters.json"
+    ]
+  },
+  {
+    "original_zip": "Gold_Stage8F_Results.zip",
+    "archive_sha256": "07f16a4446e8fbf1c69036438c4755e657948cf9b58c45dbd1f188f8165b04a9",
+    "code_and_docs_members": [
+      "stage8F/README.md",
+      "stage8F/run.py"
+    ]
+  },
+  {
+    "original_zip": "Gold_Stage8F_Robustness.zip",
+    "archive_sha256": "98540d78a97e7a89b3428744883ed00138ed9845c89574262e693a0194e28021",
+    "code_and_docs_members": [
+      "README.md",
+      "run.py",
+      "engine.py"
+    ]
+  },
+  {
+    "original_zip": "Gold_Stage8G_Core.zip",
+    "archive_sha256": "be814adb51f7157c62ced6c5bce0f981c9a0005a7c34e9ea1ba1409c36ce0449",
+    "code_and_docs_members": [
+      "Gold_Stage8G_Core/core.py",
+      "Gold_Stage8G_Core/run.py",
+      "Gold_Stage8G_Core/test_core.py",
+      "Gold_Stage8G_Core/README.md",
+      "Gold_Stage8G_Core/demo.py",
+      "Gold_Stage8G_Core/frozen_reference.json"
+    ]
+  }
+]

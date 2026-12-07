@@ -1,0 +1,16 @@
+{
+ "version": "3.0-beta-research-frozen",
+ "status": "candidate_for_forward_paper_testing_not_proven_alpha",
+ "default_model": "B",
+ "comparison_models": ["A", "C", "fixed_allocation", "buy_and_hold"],
+ "core_fraction_of_gold_budget": 0.30,
+ "tactical_fraction_of_gold_budget": 0.70,
+ "trend_price": "USD gold close",
+ "trend_ma_days": 200,
+ "trend_slope_days": 20,
+ "trend_multipliers": {"up": 1.0, "mixed": 0.5, "down": 0.25},
+ "volatility": {"windows": [20,60], "annualization": 252, "estimator": "max(sample_std_of_daily_simple_returns_times_sqrt252)", "tactical_reference_volatility": 0.15, "cap": 1.0, "CNY_signal": "USD close times latest available lagged USD/CNY divided by 31.1034768"},
+ "C_overlay": {"ratio": "four_quarter_net_central_bank_purchases / four_quarter_total_gold_supply", "median_prior_quarters": 12, "minimum_prior_quarters": 8, "exclude_current": true, "below_median_multiplier": 0.75, "otherwise_multiplier": 1.0, "missing_multiplier": 1.0, "historical_release_lag_calendar_days": 60, "historical_freshness_days_since_estimated_availability": 150},
+ "execution": {"observation": "last gold trading session of week", "frequency": "weekly", "confirmation": "two consecutive weekly raw targets lie strictly on same side of previous tactical target", "initial_tactical_target": 0.0, "max_tactical_target_change_per_execution": 0.25, "fill": "next eligible trading session close", "one_way_cost": 0.001, "leverage": false, "shorting": false, "cash_baseline_return": 0.0},
+ "validation": {"historical_end": "2025-06-05", "common_sample_start": "2013-03-05", "freeze_date": "2026-12-07", "no_retuning_on_forward_sample": true}
+}

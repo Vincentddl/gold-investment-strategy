@@ -1,0 +1,12 @@
+# Gold Stage 8G1–G4 offline paper execution core
+Python 3.10+; standard library only. No brokerage or network integration. Existing weekly task and frozen strategy are untouched. `frozen_reference.json` is the exact archived Stage 8A parameter reference, NOT a loaded strategy implementation. New execution configuration is separately immutable by version; upstream target and factor generation are not implemented here.
+
+## Windows
+```powershell
+py -m unittest -v test_core
+py run.py init
+py run.py status
+```
+All other commands take a JSON file containing keyword arguments for the corresponding Engine method in core.py. `backup` takes a path. Use explicit UTC-offset timestamps for all input. `asof` is a caller-supplied simulation clock, not a trusted wall clock. Do not use this interface for unattended live trading. Calendar must be preloaded with exact eligible closing timestamps; missing calendar prevents orders. Quotes are archived by content hash. No order can be created after its due close, and execution must use the due close quote within configured publication/execution delay. Expired orders are not automatically rescheduled. Execute before marking each session; unresolved orders prevent later valuation. Missing quote means no execution; incorrect input rolls back and logs an alert. A blocked jump can be retried using a verified corrected snapshot before expiration. The caller must independently verify sources and actual availability. `max_jump` is a configurable circuit breaker, not a trading rule.
+
+Example: see demo.py (synthetic test dates/price; not market data). `py demo.py` creates a temporary demo database. The 100-share lot and cash rounding are execution assumptions for CNY research; a separate version can use a fractional lot for synthetic assets, but the original continuous engine has not been integrated or reproduced here. No cash accrual, dividends, corporate actions, minimum tick, or liquidity simulation. No automatic factor freshness, FX or WGC fallback validation beyond timestamped quote evidence. No trusted live clock, exchange calendar service, scheduler, full weekly reporting or historical replay in this stage. SQL triggers block routine update/delete of historical records, not privileged database tampering. Positions are mutable cached state; backup and restore tested, ledger rebuild not yet implemented. All timestamps in tests are simulated. Tests do not establish real-world price validity or investment performance.
