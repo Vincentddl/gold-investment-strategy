@@ -1,0 +1,23 @@
+{
+  "source": "/mnt/data/stage8_results/normalized/Au9999.csv",
+  "date": "2026-12-04",
+  "rows": 2417,
+  "factors": {
+    "T": 0.25,
+    "V": 0.529458022457496,
+    "MA200": 956.49875,
+    "MA200_old": 984.2335,
+    "sigma20": 0.28330857903289536,
+    "sigma60": 0.22280506266821254
+  },
+  "pandas_reference": {
+    "MA200": 956.49875,
+    "MA200_old": 984.2335,
+    "sigma20": 0.2833085790328953,
+    "sigma60": 0.22280506266821307,
+    "T": 0.25,
+    "V": 0.5294580224574961
+  },
+  "max_abs_error": 5.273559366969494e-16,
+  "mode": "offline calculation only, not a live signal"
+}

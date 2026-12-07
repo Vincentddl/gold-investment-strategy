@@ -1,0 +1,30 @@
+{
+  "archive": "Gold_Stage8G_Core.zip",
+  "sha256": "be814adb51f7157c62ced6c5bce0f981c9a0005a7c34e9ea1ba1409c36ce0449",
+  "members": [
+    {
+      "file": "core.py",
+      "sha256": "04cac2e24080713b5f90eddbf102bac39ea55ecc8f6e2b56a7f04a15eddab9ed"
+    },
+    {
+      "file": "run.py",
+      "sha256": "ffffeb211af0589a7d21c07e68ecd1045a75ed17f627509e46fad67dba71d3a8"
+    },
+    {
+      "file": "test_core.py",
+      "sha256": "baa6fc24cf794f51f80fd8c41cb4cc27def0f69a3b156317894a3827981b779e"
+    },
+    {
+      "file": "README.md",
+      "sha256": "ecd30f97934b9430d1264443f65ba9ce0118e1e1d82cf0d6bf77de4a98965262"
+    },
+    {
+      "file": "demo.py",
+      "sha256": "dba31668b4ca349c6133d04c1310eaacc618d017311e3ca686a1339612b2193b"
+    },
+    {
+      "file": "frozen_reference.json",
+      "sha256": "450934d2e43427c8987c8c2b2d2b059e1db3e0fbc2b1812f439782d0e87368b9"
+    }
+  ]
+}
