@@ -1,0 +1,593 @@
+{
+  "original_ledger_acceptance_passed": true,
+  "original_sources": [
+    {
+      "book": "E1_synthetic_A_ledger.csv",
+      "rows": 2344,
+      "compared_cells": 21096,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E1_synthetic_A_orders.csv",
+      "rows": 471,
+      "compared_cells": 2355,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E1_synthetic_B_ledger.csv",
+      "rows": 2344,
+      "compared_cells": 21096,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E1_synthetic_B_orders.csv",
+      "rows": 471,
+      "compared_cells": 2355,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E1_synthetic_C_ledger.csv",
+      "rows": 2344,
+      "compared_cells": 21096,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E1_synthetic_C_orders.csv",
+      "rows": 471,
+      "compared_cells": 2355,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E1_synthetic_fixed70_ledger.csv",
+      "rows": 2344,
+      "compared_cells": 21096,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E1_synthetic_hold_ledger.csv",
+      "rows": 2344,
+      "compared_cells": 21096,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_A_ledger.csv",
+      "rows": 2191,
+      "compared_cells": 19719,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_A_orders.csv",
+      "rows": 462,
+      "compared_cells": 2310,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_B_ledger.csv",
+      "rows": 2191,
+      "compared_cells": 19719,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_B_orders.csv",
+      "rows": 462,
+      "compared_cells": 2310,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_C_ledger.csv",
+      "rows": 2191,
+      "compared_cells": 19719,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_C_orders.csv",
+      "rows": 462,
+      "compared_cells": 2310,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_fixed70_ledger.csv",
+      "rows": 2191,
+      "compared_cells": 19719,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "E5_etf_local_hold_ledger.csv",
+      "rows": 2191,
+      "compared_cells": 19719,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "CDE/metrics.csv",
+      "rows": 75,
+      "compared_cells": 900,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "CDE/matched.csv",
+      "rows": 5,
+      "compared_cells": 60,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "CDE/periods.csv",
+      "rows": 50,
+      "compared_cells": 400,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "CDE/overlap.csv",
+      "rows": 4925,
+      "compared_cells": 19700,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "CDE/etf_diagnostics.csv",
+      "rows": 2188,
+      "compared_cells": 10940,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "normalized/518880_nav.csv",
+      "rows": 3260,
+      "compared_cells": 6520,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "normalized/518880_qfq.csv",
+      "rows": 3247,
+      "compared_cells": 6494,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "normalized/518880_raw.csv",
+      "rows": 3247,
+      "compared_cells": 6494,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "normalized/Au9999.csv",
+      "rows": 2417,
+      "compared_cells": 4834,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "normalized/USDCNY.csv",
+      "rows": 5739,
+      "compared_cells": 11478,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "normalized/XAUUSD.csv",
+      "rows": 5854,
+      "compared_cells": 11708,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F/metrics.csv",
+      "rows": 38400,
+      "compared_cells": 806400,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F/base.csv",
+      "rows": 30,
+      "compared_cells": 630,
+      "failures": 0,
+      "max_numeric_error": 4.656612873077393e-10,
+      "passed": true
+    },
+    {
+      "book": "F/ledger_A.csv",
+      "rows": 2191,
+      "compared_cells": 17528,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F/ledger_B.csv",
+      "rows": 2191,
+      "compared_cells": 17528,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F/ledger_C.csv",
+      "rows": 2191,
+      "compared_cells": 17528,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F/ledger_fixed70.csv",
+      "rows": 2191,
+      "compared_cells": 17528,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F/ledger_hold.csv",
+      "rows": 2191,
+      "compared_cells": 17528,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F targets inherited from E5/A",
+      "rows": 2191,
+      "compared_cells": 4382,
+      "failures": 0,
+      "max_numeric_error": 1.1102230246251565e-16,
+      "passed": true
+    },
+    {
+      "book": "F targets inherited from E5/B",
+      "rows": 2191,
+      "compared_cells": 4382,
+      "failures": 0,
+      "max_numeric_error": 1.1102230246251565e-16,
+      "passed": true
+    },
+    {
+      "book": "F targets inherited from E5/C",
+      "rows": 2191,
+      "compared_cells": 4382,
+      "failures": 0,
+      "max_numeric_error": 1.1102230246251565e-16,
+      "passed": true
+    },
+    {
+      "book": "F targets inherited from E5/fixed70",
+      "rows": 2191,
+      "compared_cells": 4382,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F targets inherited from E5/hold",
+      "rows": 2191,
+      "compared_cells": 4382,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    },
+    {
+      "book": "F prices inherited from 518880 raw",
+      "rows": 2191,
+      "compared_cells": 4382,
+      "failures": 0,
+      "max_numeric_error": 0.0,
+      "passed": true
+    }
+  ],
+  "sqlite_counts": {
+    "accounts": 20,
+    "orders": 7448,
+    "fills": 4285,
+    "nav": 44585,
+    "cash_events": 21910
+  },
+  "sqlite_checks": [
+    {
+      "check": "sqlite integrity",
+      "passed": true,
+      "observed": [
+        [
+          "ok"
+        ]
+      ]
+    },
+    {
+      "check": "foreign keys",
+      "passed": true,
+      "observed": []
+    },
+    {
+      "check": "no future fill",
+      "passed": true,
+      "observed": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "check": "every planned order has a valuation at its due and terminal state",
+      "passed": true,
+      "observed": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "check": "fill matches terminal state",
+      "passed": true,
+      "observed": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "check": "positions funded",
+      "passed": true,
+      "observed": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "check": "net asset identity",
+      "passed": true,
+      "observed": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "check": "F100 lots",
+      "passed": true,
+      "observed": [
+        [
+          0
+        ]
+      ]
+    }
+  ],
+  "ledgers": [
+    {
+      "account": "E1_A",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2344,
+      "orders": 472,
+      "fills": 270,
+      "total_differences": 0,
+      "max_nav_error": 5.238689482212067e-10
+    },
+    {
+      "account": "E1_B",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2344,
+      "orders": 472,
+      "fills": 356,
+      "total_differences": 0,
+      "max_nav_error": 2.6193447411060333e-10
+    },
+    {
+      "account": "E1_C",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2344,
+      "orders": 472,
+      "fills": 392,
+      "total_differences": 0,
+      "max_nav_error": 1.7462298274040222e-10
+    },
+    {
+      "account": "E1_FIXED70",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2344,
+      "orders": 472,
+      "fills": 472,
+      "total_differences": 0,
+      "max_nav_error": 4.3655745685100555e-10
+    },
+    {
+      "account": "E1_HOLD",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2344,
+      "orders": 1,
+      "fills": 1,
+      "total_differences": 0,
+      "max_nav_error": 1.1641532182693481e-10
+    },
+    {
+      "account": "E5_A",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 189,
+      "total_differences": 0,
+      "max_nav_error": 5.820766091346741e-10
+    },
+    {
+      "account": "E5_B",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 302,
+      "total_differences": 0,
+      "max_nav_error": 8.149072527885437e-10
+    },
+    {
+      "account": "E5_C",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 346,
+      "total_differences": 0,
+      "max_nav_error": 4.0745362639427185e-10
+    },
+    {
+      "account": "E5_FIXED70",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 457,
+      "total_differences": 0,
+      "max_nav_error": 4.656612873077393e-10
+    },
+    {
+      "account": "E5_HOLD",
+      "source": "ARCHIVED_ORIGINAL_CDE_LEDGER",
+      "days": 2191,
+      "orders": 1,
+      "fills": 1,
+      "total_differences": 0,
+      "max_nav_error": 1.1641532182693481e-10
+    },
+    {
+      "account": "F2_A",
+      "source": "ARCHIVED_ORIGINAL_F_BASELINE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 76,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F2_B",
+      "source": "ARCHIVED_ORIGINAL_F_BASELINE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 91,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F2_C",
+      "source": "ARCHIVED_ORIGINAL_F_BASELINE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 92,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F2_FIXED70",
+      "source": "ARCHIVED_ORIGINAL_F_BASELINE_LEDGER",
+      "days": 2191,
+      "orders": 463,
+      "fills": 12,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F2_HOLD",
+      "source": "ARCHIVED_ORIGINAL_F_BASELINE_LEDGER",
+      "days": 2191,
+      "orders": 1,
+      "fills": 1,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F0_A",
+      "source": "ORIGINAL_F_SOURCE_RERUN_ZERO_CASH",
+      "days": 2191,
+      "orders": 463,
+      "fills": 76,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F0_B",
+      "source": "ORIGINAL_F_SOURCE_RERUN_ZERO_CASH",
+      "days": 2191,
+      "orders": 463,
+      "fills": 91,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F0_C",
+      "source": "ORIGINAL_F_SOURCE_RERUN_ZERO_CASH",
+      "days": 2191,
+      "orders": 463,
+      "fills": 92,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F0_FIXED70",
+      "source": "ORIGINAL_F_SOURCE_RERUN_ZERO_CASH",
+      "days": 2191,
+      "orders": 463,
+      "fills": 11,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    },
+    {
+      "account": "F0_HOLD",
+      "source": "ORIGINAL_F_SOURCE_RERUN_ZERO_CASH",
+      "days": 2191,
+      "orders": 1,
+      "fills": 1,
+      "total_differences": 0,
+      "max_nav_error": 0.0
+    }
+  ],
+  "protection": {
+    "sha256_before": null,
+    "sha256_after": null,
+    "checked": false,
+    "unchanged": true
+  },
+  "cde_stage5_old_source": "archived overlap only",
+  "historical_timing": "assumptions; not point-in-time or actual transactions",
+  "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]"
+}

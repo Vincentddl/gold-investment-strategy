@@ -81,6 +81,8 @@ class TestG8Enhanced(unittest.TestCase):
                 self.assertEqual(w1["models"]["B"]["u"], 0)
 
                 sat2 = utc_iso(start_sat + timedelta(days=7), 12, 0)
+                self.assertEqual(eng.weekly_enhanced("CNY", sat2, sat2)["status"], "HOLD_CALENDAR_UNVERIFIED")
+                eng.add_holiday_week("Au99.99", sat2, sat2, "official-calendar-fixture", sat2)
                 w2 = eng.weekly_enhanced("CNY", sat2, sat2)
                 self.assertEqual(w2["status"], "HOLIDAY_NO_SESSION")
 
@@ -268,7 +270,67 @@ class TestG8Enhanced(unittest.TestCase):
             prev_etf_price=Decimal("7.210"),  # +4.02% > +3.0% gap cap
         )
         self.assertIn("买入 518880 共 2,000 份（20 手）", card_gap)
-        self.assertIn("50% 分批买单", card_gap)
+        self.assertIn("50% 半量纸面买入", card_gap)
+
+    def test_monthly_temporary_skip_and_cross_month_fill(self):
+        sat = date(2025, 2, 22)
+        with TemporaryDirectory() as tmp:
+            eng, _ = self._seed_uptrend_db(Path(tmp) / "months.db", sat)
+            with closing(eng):
+                observed = utc_iso(sat, 12)
+                fri = sat - timedelta(days=1)
+                sid = eng.snapshot("Au99.99", utc_iso(fri, 7, 30), utc_iso(fri, 8), "700", "SGE", observed)
+                account = "CNY_B_MONTHLY"
+                oid = eng.signal(account, observed, .3, [sid], observed)
+                due, _ = eng._active_due_for_order(oid)
+                eng.event(oid, "SKIPPED", due, "adverse buy gap: sliced buy to zero")
+                self.assertFalse(eng._month_already_completed(account, "2025-02"))
+                march = "2025-03-03T07:00:00.000000+00:00"
+                eng.db.execute(
+                    "INSERT INTO order_deferrals(order_id,from_due,active_due,retry_num,reason,at) VALUES(?,?,?,?,?,?)",
+                    (oid, due, march, 1, "fixture", due),
+                )
+                eng.event(oid, "SETTLED", march, "fixture")
+                self.assertFalse(eng._month_already_completed(account, "2025-02"))
+                self.assertTrue(eng._month_already_completed(account, "2025-03"))
+
+    def test_mismatched_session_has_no_cash_side_effect(self):
+        day = date(2025, 2, 5)
+        with TemporaryDirectory() as tmp:
+            eng, _ = self._seed_uptrend_db(Path(tmp) / "mismatch.db", date(2025, 2, 1))
+            with closing(eng):
+                snap = eng.snapshot("518880", utc_iso(day, 7), utc_iso(day, 7, 5), "7.001", "SSE", utc_iso(day, 9))
+                with self.assertRaisesRegex(ValueError, "session/snapshot mismatch"):
+                    eng.settle_session_enhanced("518880", utc_iso(day + timedelta(days=1), 7), snap, utc_iso(day + timedelta(days=1), 9))
+                self.assertEqual(eng.db.execute("SELECT COUNT(*) FROM cash_interest").fetchone()[0], 0)
+                self.assertEqual(eng.db.execute("SELECT COUNT(*) FROM nav").fetchone()[0], 0)
+
+    def test_failed_mark_rolls_back_interest_and_position(self):
+        day = date(2025, 2, 5)
+        with TemporaryDirectory() as tmp:
+            eng, _ = self._seed_uptrend_db(Path(tmp) / "atomic.db", date(2025, 2, 1))
+            with closing(eng):
+                snap = eng.snapshot("518880", utc_iso(day, 7), utc_iso(day, 7, 5), "7.001", "SSE", utc_iso(day, 9))
+                eng.db.execute("CREATE TRIGGER fail_nav BEFORE INSERT ON nav BEGIN SELECT RAISE(ABORT,'test failure'); END")
+                result = eng.settle_session_enhanced("518880", utc_iso(day, 7), snap, utc_iso(day, 9))
+                self.assertIn("error", result["CNY_B"])
+                self.assertEqual(eng.db.execute("SELECT COUNT(*) FROM cash_interest").fetchone()[0], 0)
+                self.assertEqual(Decimal(eng.db.execute("SELECT cash FROM positions WHERE account='CNY_B'").fetchone()[0]), Decimal("100000"))
+                eng.db.execute("DROP TRIGGER fail_nav")
+                expected = eng.settle_session_enhanced("518880", utc_iso(day, 7), snap, utc_iso(day, 9))
+                self.assertEqual(expected, eng.settle_session_enhanced("518880", utc_iso(day, 7), snap, utc_iso(day, 9)))
+                self.assertEqual(eng.db.execute("SELECT COUNT(*) FROM cash_interest").fetchone()[0], 6)
+
+    def test_prior_nav_from_older_session_is_not_reused(self):
+        day = date(2025, 2, 5)
+        with TemporaryDirectory() as tmp:
+            eng, _ = self._seed_uptrend_db(Path(tmp) / "stale.db", date(2025, 2, 1))
+            with closing(eng):
+                old = day - timedelta(days=2)
+                eng.add_nav_reference("518880", utc_iso(old, 7), utc_iso(old, 13), "7", "700", "NAV", utc_iso(day, 9))
+                premium, detail = eng.estimate_etf_premium("518880", utc_iso(day, 7), Decimal("7.2"), utc_iso(day, 9))
+                self.assertIsNone(premium)
+                self.assertEqual(detail["status"], "stale_prior_nav_reference")
 
     def test_weekly_assistant_demo_runs_cleanly(self):
         text = run_demo()

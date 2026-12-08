@@ -4,7 +4,7 @@ Usage examples:
 1. Run 5-week enhanced engine showcase (holiday continuity, B vs B_MONTHLY, cash yield, T+1 premium defer-and-retry):
    py tools/weekly_assistant.py --demo
 
-2. Compute next Monday's exact 3-bucket Chinese execution card & 14:45 IOPV limit-order SOP:
+2. Calculate a close-price scenario (paper only, no intraday limits):
    py tools/weekly_assistant.py --au-csv Au9999.csv --etf-price 7.550 --cash 69977.50 --shares 3000 --prev-u 0.0 --prev-raw 1.0 --prev-nav 7.480 --prev-au 772.0
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from contextlib import closing
 import csv
+import math
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 from pathlib import Path
@@ -51,6 +52,10 @@ def load_au9999_prices(csv_path: Path) -> list[tuple[str, float]]:
             continue
         rows.append((date.fromisoformat(d).isoformat(), float(v)))
     rows.sort(key=lambda x: x[0])
+    if len({day for day, _ in rows}) != len(rows):
+        raise ValueError("duplicate Au99.99 session")
+    if any(not math.isfinite(value) or value <= 0 for _, value in rows):
+        raise ValueError("invalid Au99.99 close")
     return rows
 
 
@@ -75,6 +80,10 @@ def build_action_card(
     minimum_fee: Decimal = D("5.00"),
     slippage: Decimal = D("0.0005"),
 ) -> str:
+    if etf_price <= 0 or cash < 0 or shares < 0:
+        raise ValueError("invalid paper-account inputs")
+    if not 0 <= prev_u <= 1 or (prev_raw is not None and not 0 <= prev_raw <= 1):
+        raise ValueError("prior tactical coefficients must be in [0,1]")
     if len(prices) < 220:
         raise ValueError(f"need at least 220 Au99.99 closes, got {len(prices)}")
     series = [p for _, p in prices]
@@ -147,7 +156,7 @@ def build_action_card(
             "今日暂停追高买入，自动顺延至 T+1 / T+2 交易日复核（溢价回落至 ≤1.0% 即执行）"
         )
     elif q > 0:
-        gap_note = f"（已触发单日跳空 {gap_pct:+.2f}% 保护，今日先执行 50% 分批买单）" if gap_sliced else ""
+        gap_note = f"（已触发单日跳空 {gap_pct:+.2f}% 保护，今日先执行 50% 半量纸面买入）" if gap_sliced else ""
         headline = f"买入 518880 共 {int(q):,} 份（{int(q)//100} 手）{gap_note}，预估动用资金 ¥{money(q * fill) + fee:,.2f}（含预估佣金 ¥{fee:.2f}）"
     elif q < 0:
         headline = f"卖出 518880 共 {int(abs(q)):,} 份（{int(abs(q))//100} 手），预计回笼资金 ¥{money(abs(q) * fill) - fee:,.2f}（已扣预估佣金 ¥{fee:.2f}）"
@@ -158,12 +167,11 @@ def build_action_card(
     core_yuan = money(nav_before * D("0.30"))
     tactical_yuan = money(nav_before * (target_w - D("0.30")))
     cash_yuan = money(nav_before * (D(1) - target_w))
-    ref_iopv = implied_iopv if implied_iopv is not None else etf_price
-    buy_limit_px = (ref_iopv * D("1.002")).quantize(D("0.001"))
-    sell_limit_px = (ref_iopv * D("0.998")).quantize(D("0.001"))
 
     lines = [
-        "# 黄金策略 v3.0-beta（G8 V2 增强执行版）周度中文操作指令卡",
+        "# 黄金策略 v3.0-beta｜G8 收盘假设演算（仅研究）",
+        "",
+        "> 只展示历史／纸面测算；输入未校验交易日历与可用时点，份额不是下单指令。",
         "",
         f"- **最新 Au99.99 收盘日**：`{last_date}`（收盘价 `¥{last_au:.2f}/克`）",
         f"- **黄金子账户当前总净值**：`¥{money(nav_before):,.2f}`（持有黄金 ETF `{shares:,}` 份 @ `¥{etf_price:.3f}`，现金/货基 `¥{cash:,.2f}`，当前黄金仓位 `{float(cur_w)*100:.2f}%`）",
@@ -177,7 +185,7 @@ def build_action_card(
     ]
     if implied_iopv is not None:
         lines.append(
-            f"- **场内折溢价检查（零前视偏差）**：估算盘后公允净值 `¥{implied_iopv:.4f}`，当前 ETF 价格 `¥{etf_price:.3f}`，折溢价率 **`{premium_pct:+.2f}%`**"
+            f"- **盘后估值代理（不是盘中 IOPV，不可用于同日下单）**：估算盘后公允净值 `¥{implied_iopv:.4f}`，当前 ETF 价格 `¥{etf_price:.3f}`，折溢价率 **`{premium_pct:+.2f}%`**"
         )
     if fee_skipped:
         lines.append(f"- **小资金低消保护**：已触发（{reason}）")
@@ -185,20 +193,14 @@ def build_action_card(
     lines.extend(
         [
             "",
-            "## 二、下一交易日执行结论",
+            "## 二、假设成交价下的纸面估算",
             f"> **{headline}**",
             "",
-            "## 三、三舱费率分离架构与周一 14:45 实盘下单 SOP",
-            "| 子账户分舱 | 目标占比 | 目标金额 | 推荐工具与费率优势 |",
-            "| :--- | :---: | ---: | :--- |",
-            f"| **1. 核心底仓舱** | `30.00%` | `¥{core_yuan:,.2f}` | 低费率黄金 ETF（如 `518850`/`159812`/`518660`，管理+托管费 `0.20%/年`，长期锁仓不动，每年省 `0.40%`） |",
-            f"| **2. 战术机动舱** | `{float(target_w - D('0.30'))*100:.2f}%` | `¥{tactical_yuan:,.2f}` | 高流动性 `518880`（华安黄金 ETF，盘口最厚、价差仅 `0.001` 元，专供波段进出） |",
-            f"| **3. 闲置现金舱** | `{float(D(1) - target_w)*100:.2f}%` | `¥{cash_yuan:,.2f}` | 场内 T+0 货币 ETF `511880`（银华日利）或 `511990`（华宝添益），周末照常计息、卖出秒买黄金 ETF |",
-            "",
-            "- **周一 `14:45–14:55` 微观下单流程**：",
-            "  1. 若需**买入**：`14:45` 先卖出对应金额的 `511880` 场内货基释放可用资金，随后对照盘口实时 **IOPV（基金参考净值）** 挂限价买单（参考上限 `≤ 实时 IOPV × 1.002`，当前静态参考 `¥" + f"{buy_limit_px:.3f}" + "`）。",
-            "  2. 若需**卖出**：`14:45` 对照实时 **IOPV** 挂限价卖单（参考下限 `≥ 实时 IOPV × 0.998`，当前静态参考 `¥" + f"{sell_limit_px:.3f}" + "`），回笼资金在 `14:55` 前买回 `511880` 货基无缝生息。",
-            "  3. **隔夜巨幅跳空保护**：若周一盘中相对周五收盘同向暴涨跳空 `> +3.0%`，买单先拆半执行 `50%`，剩余部分待次日波动率消化后复核。",
+            "## 三、三舱费率分离架构（仅研究假设）",
+            f"- 黄金预算内：核心目标 ¥{core_yuan:,.2f}；战术目标 ¥{tactical_yuan:,.2f}；剩余 ¥{cash_yuan:,.2f}。",
+            "- 三舱只是金额拆分：当前账本并不分别持有底仓 ETF 或货币 ETF，不计其真实收益和交易费用。",
+            "- 缺少时点合格的 IOPV 或盘口时，不估算盘中限价；可用 tools/paper_quote_guard.py 验证观测。",
+            "- 收盘到收盘的涨幅不是隔夜跳空。单次半量模拟不是 TWAP，余量不自动成交。",
         ]
     )
     return "\n".join(lines)
@@ -230,6 +232,8 @@ def run_demo() -> str:
             )
             eng.calendar("Au99.99", [utc_iso(d, 7, 30) for d in all_weekdays])
             eng.calendar("518880", [utc_iso(d, 7, 0) for d in all_weekdays])
+            holiday_observed = utc_iso(holiday_week_end + timedelta(days=1), 12)
+            eng.add_holiday_week("Au99.99", holiday_observed, holiday_observed, "synthetic closure fixture", holiday_observed)
 
             fed_idx = 0
             rows_summary = []

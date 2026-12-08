@@ -1,5 +1,7 @@
 # 黄金投资策略研究与纸面执行（v3.0-beta 冻结版）
 
+> **v3.1-rc1 候选修订**：[完整复盘、基准复算和前向验收方案](docs/REVIEW_V31_RC1.md)。冻结信号不变。G8 收盘演示仅供研究，不能作为盘中下单指令。
+
 > 本仓库收录黄金投资策略从知乎原文拆解、八轮实证回测与纠偏、参数冻结（v3.0-beta）到 CNY 隔离纸面执行（G7）的完整文档、可执行引擎与校验脚本。
 > [完整项目归档与原始数据下载（Release）](https://github.com/Vincentddl/gold-investment-strategy/releases/tag/research-archive-20261207)
 
@@ -48,7 +50,7 @@ gold-investment-strategy/
 ```powershell
 py -m pip install -r requirements.txt
 
-# 1. 运行全部离线确定性单元测试与对账回归（108 项，含 G8 V2 执行增强测试）
+# 1. 运行全部离线确定性单元测试与对账回归（118 项，含执行修订与盘中证据校验）
 py tools/run_checks.py
 
 # 2. 运行 G8 增强版 5 周完整中文演示（含春节休市、B vs B_MONTHLY、现金计息与高溢价拦截）

@@ -57,6 +57,13 @@ class EnhancedIntegrated(Integrated):
                 source TEXT NOT NULL,
                 UNIQUE(asset, close_at)
             );
+            CREATE TABLE IF NOT EXISTS holiday_weeks(
+                asset TEXT NOT NULL,
+                week_end TEXT NOT NULL,
+                available_at TEXT NOT NULL,
+                source TEXT NOT NULL,
+                PRIMARY KEY(asset, week_end)
+            );
             CREATE TABLE IF NOT EXISTS order_deferrals(
                 seq INTEGER PRIMARY KEY AUTOINCREMENT,
                 order_id TEXT NOT NULL REFERENCES orders(id),
@@ -69,7 +76,7 @@ class EnhancedIntegrated(Integrated):
             );
             """
         )
-        for table in ("cash_interest", "nav_reference", "order_deferrals"):
+        for table in ("cash_interest", "nav_reference", "order_deferrals", "holiday_weeks"):
             for op in ("UPDATE", "DELETE"):
                 self.db.execute(
                     f"CREATE TRIGGER IF NOT EXISTS no_{op}_{table} BEFORE {op} ON {table} "
@@ -168,12 +175,17 @@ class EnhancedIntegrated(Integrated):
         ).fetchone()
         if ref is None:
             return None, {"status": "no_prior_nav_reference"}
+        prior = self.db.execute(
+            "SELECT MAX(close_at) FROM calendar WHERE asset=? AND close_at<?", (asset, due_c)
+        ).fetchone()[0]
+        if ref["close_at"] != prior:
+            return None, {"status": "stale_prior_nav_reference"}
         au_today = self.db.execute(
             "SELECT * FROM snapshots WHERE asset='Au99.99' AND close_at>=? AND close_at<=? AND available_at<=? "
             "ORDER BY close_at DESC, available_at DESC LIMIT 1",
             (ref["close_at"], ts((datetime.fromisoformat(due_c) + timedelta(hours=2)).isoformat()), t),
         ).fetchone()
-        if au_today is None or au_today["close_at"] <= ref["close_at"]:
+        if au_today is None or au_today["close_at"][:10] != due_c[:10]:
             return None, {"status": "no_contemporary_au9999"}
         implied_iopv = dec(ref["unit_nav"]) * (dec(au_today["price"]) / dec(ref["au_close"]))
         premium = etf_price / implied_iopv - D(1)
@@ -199,13 +211,18 @@ class EnhancedIntegrated(Integrated):
         return self.one("SELECT due FROM orders WHERE id=?", (oid,))[0], 0
 
     def _month_already_completed(self, account: str, yyyy_mm: str) -> bool:
-        """True iff account already has a SETTLED, SKIPPED, or active PENDING/DEFERRED order in yyyy_mm."""
-        rows = self.db.execute("SELECT id, due FROM orders WHERE account=?", (account,)).fetchall()
+        """Count fills or deliberate no-trade decisions in the actual session's month."""
+        rows = self.db.execute("SELECT id FROM orders WHERE account=?", (account,)).fetchall()
         for r in rows:
             active_due, _ = self._active_due_for_order(r["id"])
             st = self.state(r["id"])
-            if st in ("SETTLED", "SKIPPED") and (r["due"][:7] == yyyy_mm or active_due[:7] == yyyy_mm):
+            if st == "SETTLED" and active_due[:7] == yyyy_mm:
                 return True
+            if st == "SKIPPED" and active_due[:7] == yyyy_mm:
+                detail = self.one("SELECT detail FROM events WHERE order_id=? ORDER BY seq DESC LIMIT 1",
+                                  (r["id"],))[0]
+                if detail.startswith(("buffer or lot", "uneconomical micro-trade")):
+                    return True
             if st in ("PENDING", "DEFERRED_HIGH_PREMIUM") and active_due[:7] == yyyy_mm:
                 return True
         return False
@@ -221,23 +238,41 @@ class EnhancedIntegrated(Integrated):
             if active_due <= cutoff_ts:
                 self.event(r["id"], "EXPIRED", asof, "unsettled before next weekly cycle")
 
+    def add_holiday_week(self, asset: str, week_end: str, available_at: str, source: str, asof: str):
+        """Record separately verified full-week closure; a missing calendar is not closure."""
+        end, available, now = map(ts, (week_end, available_at, asof))
+        if datetime.fromisoformat(end).weekday() != 5 or available > now or not source.strip():
+            raise ValueError("invalid holiday evidence")
+        with self.tx("holiday_week"):
+            self.db.execute("INSERT OR IGNORE INTO holiday_weeks VALUES(?,?,?,?)",
+                            (asset, end[:10], available, source))
+            row = self.one("SELECT available_at, source FROM holiday_weeks WHERE asset=? AND week_end=?",
+                           (asset, end[:10]))
+            if tuple(row) != (available, source):
+                raise ValueError("holiday evidence conflict")
+
+    def _closed_week_known(self, asset: str, week_end: str, observed: str) -> bool:
+        return bool(self.db.execute(
+            "SELECT 1 FROM holiday_weeks WHERE asset=? AND week_end=? AND available_at<=?",
+            (asset, week_end[:10], observed),
+        ).fetchone())
+
     def _is_calendar_consecutive(self, trend_asset: str, prior_observed: str, current_observed: str) -> bool:
-        """True iff every intermediate Saturday between prior_observed and current_observed had 0 sessions."""
+        """Cross only explicitly verified closed weeks; an active/missing week resets confirmation."""
         p_dt = datetime.fromisoformat(prior_observed)
         c_dt = datetime.fromisoformat(current_observed)
         delta_days = (c_dt.date() - p_dt.date()).days
         if delta_days <= 0 or delta_days % 7 != 0:
             return False
-        if delta_days == 7:
-            return True
         cursor = p_dt
         while cursor + timedelta(days=7) < c_dt:
             nxt = cursor + timedelta(days=7)
+            nxt_ts = ts(nxt.isoformat())
             has_session = self.db.execute(
                 "SELECT 1 FROM calendar WHERE asset=? AND close_at>? AND close_at<=? LIMIT 1",
-                (trend_asset, ts(cursor.isoformat()), ts(nxt.isoformat())),
+                (trend_asset, ts(cursor.isoformat()), nxt_ts),
             ).fetchone()
-            if has_session:
+            if has_session or not self._closed_week_known(trend_asset, nxt_ts, current_observed):
                 return False
             cursor = nxt
         return True
@@ -273,6 +308,8 @@ class EnhancedIntegrated(Integrated):
                 (trend, week_window_start, o),
             ).fetchall()
             if not week_sessions:
+                if not self._closed_week_known(trend, o, o):
+                    return {"status": "HOLD_CALENDAR_UNVERIFIED", "branch": branch, "week": week, "observed": o}
                 return {
                     "status": "HOLIDAY_NO_SESSION",
                     "branch": branch,
@@ -345,7 +382,10 @@ class EnhancedIntegrated(Integrated):
                     target = 1.0 if model == "HOLD" else 0.7
 
                 should_schedule = True
-                if model == "HOLD" and prior:
+                if model == "HOLD" and self.db.execute(
+                    "SELECT 1 FROM fills f JOIN orders o ON o.id=f.order_id WHERE o.account=? LIMIT 1",
+                    (name,),
+                ).fetchone():
                     should_schedule = False
                 elif model == "B_MONTHLY" and prior and self._month_already_completed(name, due_month):
                     should_schedule = False
@@ -618,19 +658,30 @@ class EnhancedIntegrated(Integrated):
     def settle_session_enhanced(self, asset: str, close_at: str, snapshot: str, asof: str):
         """Settle all enhanced accounts for a trading session (including deferred T+1 retry orders)."""
         c, t = ts(close_at), ts(asof)
+        quote = self.one("SELECT * FROM snapshots WHERE id=?", (snapshot,))
+        if quote["asset"] != asset or quote["close_at"] != c or c > t or quote["available_at"] > t:
+            raise ValueError("session/snapshot mismatch or quote not available")
         out = {}
         self.expire_enhanced(t)
         for a in self.db.execute("SELECT id FROM accounts WHERE asset=? ORDER BY id", (asset,)).fetchall():
             name = a[0]
             try:
-                oids = self._orders_due_on_session(name, c)
-                if oids:
-                    for oid in oids:
-                        self.execute_enhanced(oid, snapshot, t)
-                else:
-                    with self.tx("accrue_no_order"):
+                with self.tx("settle_and_mark_enhanced"):
+                    existing = self.db.execute(
+                        "SELECT * FROM nav WHERE account=? AND close_at=?", (name, c)
+                    ).fetchone()
+                    if existing:
+                        if existing["snapshot"] != snapshot:
+                            raise ValueError("immutable valuation conflict")
+                        out[name] = dict(existing)
+                        continue
+                    oids = self._orders_due_on_session(name, c)
+                    if oids:
+                        for oid in oids:
+                            self.execute_enhanced(oid, snapshot, t)
+                    else:
                         self._accrue_cash_interest(name, c, t)
-                out[name] = self._mark_allowing_premium_hold(name, snapshot, t)
+                    out[name] = self._mark_allowing_premium_hold(name, snapshot, t)
             except Exception as exc:
                 out[name] = {"error": str(exc)}
         return out

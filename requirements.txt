@@ -1,2 +1,2 @@
--r G7_validation/requirements_acceptance.txt
--r G7_7/requirements.txt
+-r engine/G7_validation/requirements_acceptance.txt
+-r engine/G7_7/requirements.txt

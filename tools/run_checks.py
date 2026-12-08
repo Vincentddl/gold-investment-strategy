@@ -22,7 +22,7 @@ if __name__=="__main__":
         ("engine/G7_6","test_quote_shadow"),
         ("engine/G7_validation","test_replay","test_original_f"),
         ("engine/G8_enhanced","test_enhanced"),
-        ("tools","test_strategy_formula_demo"),
+        ("tools","test_strategy_formula_demo","test_paper_quote_guard"),
     ]
     if args.with_artifacts:
         checks.extend((("engine/G7_7","test_availability"),("engine/G7_8","test_first_week")))

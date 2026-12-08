@@ -1,5 +1,7 @@
 # 最新黄金投资策略｜v3.0-beta 冻结研究版
 
+> [独立 v3.1-rc1 复盘](docs/REVIEW_V31_RC1.md)：保留以下冻结规则；G8 修订与新增基准仅用于研究和纸面影子验证。
+
 当前默认模型为 **B（趋势 + 波动率）**。本页汇总已冻结的规则、CNY 纸面执行方式和验证进度，参数以 [冻结配置](engine/G7_validation/inputs/Gold_Stage8G_Hotfix/frozen_reference.json) 为准。[完整策略说明](archive/legacy/strategy_v3_beta/gold-cycle-strategy-v3-beta/SKILL.md) · [二十章理论原理](docs/THEORY.md) · [八轮证据及边界](docs/strategy-assessment.md)
 
 **[公式化执行规格](docs/EXECUTION_SPEC.md)**逐式对应 [G1–G4 记账核心](engine/G1_G4/) 和 [G5–G6 信号集成](engine/G5_G6/)，附两周现金与份额的可执行复算示例。
