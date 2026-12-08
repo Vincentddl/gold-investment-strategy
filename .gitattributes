@@ -1,3 +1,7 @@
 * text=auto
 *.py text eol=lf
 *.md text eol=lf
+
+# Keep original release files byte-for-byte identical to their SHA-256 manifests.
+engine/G1_G4/original/** -text !eol
+engine/G5_G6/original/** -text !eol

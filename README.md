@@ -13,6 +13,7 @@
 | **我想看当前冻结策略的核心规则** | [最新版黄金投资策略](STRATEGY.md) | 默认模型 B（趋势+波动率）、黄金预算与仓位公式、CNY 执行门禁 |
 | **我想看知乎原文纠偏后的底层理论** | [黄金投资周期理论（二十章定稿）](docs/THEORY.md) | 覆盖知乎原文公开部分的核心思想，并逐条标注纠偏与扩展 |
 | **我想核对精确数学公式与费用计算** | [公式化执行规格与可复算示例](docs/EXECUTION_SPEC.md) | 从行情到信号、整数份额、佣金滑点、净值的逐式对照 |
+| **我想查看 G1—G6 原始源码和测试** | [G1—G4 SQLite 账本](engine/G1_G4/) · [G5—G6 冻结信号与执行](engine/G5_G6/) | 两个原发行包分别涵盖交易记账核心和冻结策略集成，各附 SHA-256 清单 |
 | **我想看策略成熟度与局限边界** | [八轮策略成熟度评估](docs/strategy-assessment.md) | 已验证边界、待前向检验事项与防过拟合声明 |
 | **我想看实盘工程增强与月度影子对比** | [G8 工程优化与影子路线图](docs/OPTIMIZATION_ROADMAP.md) | 长假连续性修复、月度影子账户、闲置现金计息、高溢价买单拦截 |
 | **我想看知乎原文 PDF 与 8 轮研究演进** | [研究档案索引](research/README.md) | 知乎原文 PDF + 53 轮完整研究记录（00—08 轮） |
@@ -56,7 +57,7 @@ py tools/weekly_assistant.py --demo
 # 3. 运行两周 CNY 合成行情公式复算示例（现金、份额、费用、净值）
 py tools/strategy_formula_demo.py
 
-# 3. 可选：从本地 8H 备份 ZIP 恢复验收证据后运行完整验收测试
+# 4. 可选：从本地 8H 备份 ZIP 恢复验收证据后运行完整验收测试
 py tools/restore_artifacts.py --backup "<本地备份 ZIP 路径>"
 py tools/run_checks.py --with-artifacts
 ```

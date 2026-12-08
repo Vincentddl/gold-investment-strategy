@@ -9,8 +9,10 @@
 | 原集成说明和冻结参数 | [original/README_G56.md](original/README_G56.md) · [original/frozen_reference.json](original/frozen_reference.json) |
 | 原集成测试 | [original/test_integration.py](original/test_integration.py) |
 
-原版代码可独立检查。实际 G7 验收使用后来带缓存修复的 [G56 Hotfix](../G7_validation/inputs/Gold_Stage8G_Hotfix/)，CNY 前向试运行还使用 [G7.7](../G7_7/) 的正式日历和行情时点审核。完整计算顺序见 [v3.0-beta 执行公式](../docs/EXECUTION_SPEC.md)。
+原版代码可独立检查。实际 G7 验收使用后来带缓存修复的 [G56 Hotfix](../G7_validation/inputs/Gold_Stage8G_Hotfix/)，CNY 前向试运行还使用 [G7.7](../G7_7/) 的正式日历和行情时点审核。完整计算顺序见 [v3.0-beta 执行公式](../../docs/EXECUTION_SPEC.md)。
+
+从仓库根目录运行原版测试。
 
 ```powershell
-py -m unittest discover -s G5_G6/original -p "test_*.py" -v
+py -m unittest discover -s engine/G5_G6/original -p "test_*.py" -v
 ```
