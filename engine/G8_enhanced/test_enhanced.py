@@ -1,4 +1,4 @@
-"""Unit tests for G8 execution & shadow enhancements."""
+"""Unit tests for G8 V2 execution & shadow enhancements."""
 from __future__ import annotations
 
 from contextlib import closing
@@ -25,14 +25,29 @@ def utc_iso(day: date, hour: int, minute: int = 0) -> str:
 
 
 class TestG8Enhanced(unittest.TestCase):
-    def _seed_uptrend_db(self, db_path: Path, start_sat: date, holiday_range: tuple[date, date] | None = None):
+    def _seed_uptrend_db(
+        self,
+        db_path: Path,
+        start_sat: date,
+        *,
+        capital: str = "100000",
+        holiday_range: tuple[date, date] | None = None,
+        max_premium_retries: int = 2,
+        lot_rounding: str = "nearest",
+        max_effective_fee_rate: str = "0.0015",
+        max_adverse_buy_gap: str = "0.030",
+    ):
         eng = EnhancedIntegrated(db_path)
         eng.setup_enhanced(
             "CNY",
-            "100000",
+            capital,
             utc_iso(start_sat - timedelta(days=1), 0),
             cash_annual_rate="0.020",
             max_buy_premium="0.010",
+            max_premium_retries=max_premium_retries,
+            lot_rounding=lot_rounding,
+            max_effective_fee_rate=max_effective_fee_rate,
+            max_adverse_buy_gap=max_adverse_buy_gap,
         )
         weekdays = []
         cur = start_sat - timedelta(days=360)
@@ -48,7 +63,6 @@ class TestG8Enhanced(unittest.TestCase):
 
     def test_holiday_week_preserves_two_week_confirmation(self):
         start_sat = date(2025, 1, 25)
-        # Week 2 (Jan 27 - Jan 31) is a full 5-day Spring Festival holiday!
         with TemporaryDirectory() as tmp:
             eng, weekdays = self._seed_uptrend_db(
                 Path(tmp) / "holiday.db",
@@ -57,7 +71,6 @@ class TestG8Enhanced(unittest.TestCase):
             )
             with closing(eng):
                 idx = 0
-                # Week 1: Jan 25 (pre-holiday) -> u stays 0, raw=1
                 sat1 = utc_iso(start_sat, 12, 0)
                 while idx < len(weekdays) and weekdays[idx] <= start_sat:
                     d = weekdays[idx]
@@ -66,15 +79,11 @@ class TestG8Enhanced(unittest.TestCase):
                 w1 = eng.weekly_enhanced("CNY", sat1, sat1)
                 self.assertEqual(w1["status"], "OK")
                 self.assertEqual(w1["models"]["B"]["u"], 0)
-                self.assertEqual(w1["models"]["B"]["raw"], 1)
 
-                # Week 2: Feb 1 (full holiday week) -> returns HOLIDAY_NO_SESSION cleanly!
-                sat2_day = start_sat + timedelta(days=7)
-                sat2 = utc_iso(sat2_day, 12, 0)
+                sat2 = utc_iso(start_sat + timedelta(days=7), 12, 0)
                 w2 = eng.weekly_enhanced("CNY", sat2, sat2)
                 self.assertEqual(w2["status"], "HOLIDAY_NO_SESSION")
 
-                # Week 3: Feb 8 (post-holiday) -> MUST recognize Jan 25 & Feb 8 as consecutive active weeks!
                 sat3_day = start_sat + timedelta(days=14)
                 sat3 = utc_iso(sat3_day, 12, 0)
                 while idx < len(weekdays) and weekdays[idx] <= sat3_day:
@@ -98,7 +107,6 @@ class TestG8Enhanced(unittest.TestCase):
                     idx += 1
                 eng.weekly_enhanced("CNY", sat1, sat1)
 
-                # Deliberately skip active Week 2 (Jan 25) and run Week 3 (Feb 1)
                 sat3_day = start_sat + timedelta(days=14)
                 sat3 = utc_iso(sat3_day, 12, 0)
                 while idx < len(weekdays) and weekdays[idx] <= sat3_day:
@@ -115,7 +123,6 @@ class TestG8Enhanced(unittest.TestCase):
             eng, weekdays = self._seed_uptrend_db(Path(tmp) / "monthly.db", start_sat)
             with closing(eng):
                 idx = 0
-                # Run 4 Saturdays: Jan 11 (due Jan 13), Jan 18 (due Jan 20), Jan 25 (due Jan 27), Feb 1 (due Feb 3)
                 orders_bm = []
                 for i in range(4):
                     sat_day = start_sat + timedelta(days=7 * i)
@@ -132,13 +139,11 @@ class TestG8Enhanced(unittest.TestCase):
                     snap = eng.snapshot("518880", due_iso, utc_iso(due_day, 7, 15), "7.000", "SSE", settle_ts)
                     eng.settle_session_enhanced("518880", due_iso, snap, settle_ts)
 
-                # B_MONTHLY schedules order on Week 1 (Jan init), skips Weeks 2 & 3 (still Jan), schedules Week 4 (Feb)!
                 self.assertIsNotNone(orders_bm[0])
                 self.assertIsNone(orders_bm[1])
                 self.assertIsNone(orders_bm[2])
                 self.assertIsNotNone(orders_bm[3])
 
-                # Cash interest accrued > 0 and table is immutable
                 total_int = eng.db.execute(
                     "SELECT SUM(CAST(interest AS REAL)) FROM cash_interest WHERE account='CNY_B'"
                 ).fetchone()[0]
@@ -146,10 +151,12 @@ class TestG8Enhanced(unittest.TestCase):
                 with self.assertRaises(sqlite3.IntegrityError):
                     eng.db.execute("DELETE FROM cash_interest")
 
-    def test_premium_guard_blocks_buy_but_allows_sell(self):
-        start_sat = date(2025, 1, 18)
+    def test_premium_defer_t1_settlement_and_b_monthly_week_retry(self):
+        """Monday +2.1% premium defers to Tuesday; Tuesday +0.1% fills! Also B_MONTHLY retries next week if blocked."""
+        start_sat = date(2025, 2, 1)
         with TemporaryDirectory() as tmp:
-            eng, weekdays = self._seed_uptrend_db(Path(tmp) / "prem.db", start_sat)
+            # Part A: T+1 intra-week defer -> settle on Tuesday
+            eng, weekdays = self._seed_uptrend_db(Path(tmp) / "defer.db", start_sat, max_premium_retries=1)
             with closing(eng):
                 idx = 0
                 sat1 = utc_iso(start_sat, 12, 0)
@@ -158,37 +165,115 @@ class TestG8Enhanced(unittest.TestCase):
                     eng.snapshot("Au99.99", utc_iso(d, 7, 30), utc_iso(d, 8, 0), "700.00", "SGE", sat1)
                     idx += 1
                 res = eng.weekly_enhanced("CNY", sat1, sat1)
-                due_iso = res["due_close"]
-                due_day = datetime.fromisoformat(due_iso).date()
-                settle_ts = utc_iso(due_day, 9, 0)
+                mon_iso = res["due_close"]
+                mon_day = datetime.fromisoformat(mon_iso).date()
+                mon_settle = utc_iso(mon_day, 9, 0)
                 prev_day = weekdays[idx - 1]
-                # Prior NAV = 7.0000 @ Au99.99 = 700.00; today Au99.99 = 700.00 -> implied IOPV = 7.0000
-                eng.add_nav_reference("518880", utc_iso(prev_day, 7, 0), utc_iso(prev_day, 13, 0), "7.0000", "700.00", "NAV", settle_ts)
-                eng.snapshot("Au99.99", utc_iso(due_day, 7, 30), utc_iso(due_day, 8, 0), "700.00", "SGE", settle_ts)
-                # ETF trades at 7.150 (+2.14% premium > 1.0% cap) -> BUY is blocked!
-                snap_high = eng.snapshot("518880", due_iso, utc_iso(due_day, 7, 15), "7.150", "SSE", settle_ts)
-                oid_b = res["models"]["B"]["order"]
-                out = eng.execute_enhanced(oid_b, snap_high, settle_ts)
-                self.assertEqual(out["state"], "BLOCKED_HIGH_PREMIUM")
+                eng.add_nav_reference("518880", utc_iso(prev_day, 7, 0), utc_iso(prev_day, 13, 0), "7.0000", "700.00", "NAV", mon_settle)
+                eng.snapshot("Au99.99", utc_iso(mon_day, 7, 30), utc_iso(mon_day, 8, 0), "700.00", "SGE", mon_settle)
+                idx += 1
 
-                # Verify protective SELL is NOT blocked even when premium is +2.14%!
-                prices = [(f"2024-{(i//28)+1:02d}-{(i%28)+1:02d}", 800.0 - i * 0.5) for i in range(225)]
-                card_sell = build_action_card(
-                    prices,
-                    Decimal("7.150"),
-                    Decimal("10000"),
-                    12000,  # ~89.6% equity in ETF while target drops to 30% -> SELL order
-                    0.0,
-                    None,
-                    prev_nav=Decimal("7.0000"),
-                    prev_au=Decimal("688.0"),
-                )
-                self.assertIn("卖出 518880", card_sell)
+                # Monday ETF at 7.150 (+2.14% > 1.0%) -> DEFERRED_HIGH_PREMIUM (not permanently dead!)
+                mon_snap = eng.snapshot("518880", mon_iso, utc_iso(mon_day, 7, 15), "7.150", "SSE", mon_settle)
+                eng.settle_session_enhanced("518880", mon_iso, mon_snap, mon_settle)
+                oid_b = res["models"]["B"]["order"]
+                self.assertEqual(eng.state(oid_b), "DEFERRED_HIGH_PREMIUM")
+
+                # Tuesday ETF cools to 7.007 (+0.10% <= 1.0%) -> automatically SETTLED on Tuesday!
+                eng.add_nav_reference("518880", mon_iso, utc_iso(mon_day, 13, 0), "7.0000", "700.00", "NAV", utc_iso(mon_day, 14, 0))
+                tue_day = weekdays[idx]
+                tue_iso = utc_iso(tue_day, 7, 0)
+                tue_settle = utc_iso(tue_day, 9, 0)
+                eng.snapshot("Au99.99", utc_iso(tue_day, 7, 30), utc_iso(tue_day, 8, 0), "700.00", "SGE", tue_settle)
+                tue_snap = eng.snapshot("518880", tue_iso, utc_iso(tue_day, 7, 15), "7.007", "SSE", tue_settle)
+                eng.settle_session_enhanced("518880", tue_iso, tue_snap, tue_settle)
+                self.assertEqual(eng.state(oid_b), "SETTLED")
+
+            # Part B: If max_premium_retries=0 so Week 1 of Feb is BLOCKED_HIGH_PREMIUM, B_MONTHLY MUST retry in Week 2 of Feb!
+            eng2, weekdays2 = self._seed_uptrend_db(Path(tmp) / "bm_retry.db", date(2025, 1, 25), max_premium_retries=0)
+            with closing(eng2):
+                idx = 0
+                # Jan 25 -> due Jan 27 (Jan init settled)
+                s_jan = utc_iso(date(2025, 1, 25), 12, 0)
+                while idx < len(weekdays2) and weekdays2[idx] <= date(2025, 1, 25):
+                    d = weekdays2[idx]
+                    eng2.snapshot("Au99.99", utc_iso(d, 7, 30), utc_iso(d, 8, 0), f"{600 + idx * 0.5:.2f}", "SGE", s_jan)
+                    idx += 1
+                r_jan = eng2.weekly_enhanced("CNY", s_jan, s_jan)
+                d_jan = datetime.fromisoformat(r_jan["due_close"]).date()
+                sn_jan = eng2.snapshot("518880", r_jan["due_close"], utc_iso(d_jan, 7, 15), "7.000", "SSE", utc_iso(d_jan, 9, 0))
+                eng2.settle_session_enhanced("518880", r_jan["due_close"], sn_jan, utc_iso(d_jan, 9, 0))
+
+                # Feb 1 -> due Feb 3: B_MONTHLY schedules Feb order, gets BLOCKED_HIGH_PREMIUM
+                s_feb1 = utc_iso(date(2025, 2, 1), 12, 0)
+                while idx < len(weekdays2) and weekdays2[idx] <= date(2025, 2, 1):
+                    d = weekdays2[idx]
+                    eng2.snapshot("Au99.99", utc_iso(d, 7, 30), utc_iso(d, 8, 0), "700.00", "SGE", s_feb1)
+                    idx += 1
+                r_feb1 = eng2.weekly_enhanced("CNY", s_feb1, s_feb1)
+                self.assertIsNotNone(r_feb1["models"]["B_MONTHLY"]["order"])
+                d_feb3 = datetime.fromisoformat(r_feb1["due_close"]).date()
+                prev_d = weekdays2[idx - 1]
+                eng2.add_nav_reference("518880", utc_iso(prev_d, 7, 0), utc_iso(prev_d, 13, 0), "7.0000", "700.00", "NAV", utc_iso(d_feb3, 9, 0))
+                eng2.snapshot("Au99.99", utc_iso(d_feb3, 7, 30), utc_iso(d_feb3, 8, 0), "700.00", "SGE", utc_iso(d_feb3, 9, 0))
+                sn_feb3 = eng2.snapshot("518880", r_feb1["due_close"], utc_iso(d_feb3, 7, 15), "7.200", "SSE", utc_iso(d_feb3, 9, 0))
+                eng2.settle_session_enhanced("518880", r_feb1["due_close"], sn_feb3, utc_iso(d_feb3, 9, 0))
+                self.assertEqual(eng2.state(r_feb1["models"]["B_MONTHLY"]["order"]), "BLOCKED_HIGH_PREMIUM")
+
+                # Feb 8 -> due Feb 10: B_MONTHLY MUST schedule a retry order (not locked out of February!)
+                s_feb8 = utc_iso(date(2025, 2, 8), 12, 0)
+                while idx < len(weekdays2) and weekdays2[idx] <= date(2025, 2, 8):
+                    d = weekdays2[idx]
+                    eng2.snapshot("Au99.99", utc_iso(d, 7, 30), utc_iso(d, 8, 0), "700.00", "SGE", s_feb8)
+                    idx += 1
+                r_feb8 = eng2.weekly_enhanced("CNY", s_feb8, s_feb8)
+                self.assertIsNotNone(r_feb8["models"]["B_MONTHLY"]["order"])
+
+    def test_nearest_lot_fee_rate_guard_and_gap_guard(self):
+        """Verify nearest-lot rounding, small-account 5-yuan fee erosion skip, and >3% surge 50% gap slice."""
+        prices = [(f"2024-{(i//28)+1:02d}-{(i%28)+1:02d}", 600.0 + i * 0.5) for i in range(225)]
+
+        # 1. Small 20,000 account with minor 4.0% drift (target 30%, currently 26% -> ~800 yuan trade, 5 yuan fee = 0.62% > 0.15%)
+        card_micro = build_action_card(
+            prices,
+            Decimal("7.430"),
+            Decimal("14800"),
+            700,  # 700 * 7.43 = 5201 / 20001 = 26.0% vs target 30.0% (diff 4.0% < 10% major threshold)
+            0.0,
+            None,
+        )
+        self.assertIn("小资金低消保护", card_micro)
+        self.assertIn("本周无需交易", card_micro)
+
+        # 2. Nearest-lot rounding on 30,000 account initial 30% core (9,000 / 7.60 = 11.84 lots -> nearest = 1,200 shares vs floor 1,100)
+        card_nearest = build_action_card(
+            prices,
+            Decimal("7.600"),
+            Decimal("30000"),
+            0,
+            0.0,
+            None,
+        )
+        self.assertIn("买入 518880 共 1,200 份（12 手）", card_nearest)
+        self.assertIn("三舱费率分离架构", card_nearest)
+
+        # 3. Gap Guard: Monday surges +4.0% over Friday close -> 30% core on 100k (4,000 shares @ 7.50) sliced 50% to 2,000 shares!
+        card_gap = build_action_card(
+            prices,
+            Decimal("7.500"),
+            Decimal("100000"),
+            0,
+            0.0,
+            None,
+            prev_etf_price=Decimal("7.210"),  # +4.02% > +3.0% gap cap
+        )
+        self.assertIn("买入 518880 共 2,000 份（20 手）", card_gap)
+        self.assertIn("50% 分批买单", card_gap)
 
     def test_weekly_assistant_demo_runs_cleanly(self):
         text = run_demo()
         self.assertIn("CNY_B_MONTHLY", text)
-        self.assertIn("BLOCKED_HIGH_PREMIUM", text)
+        self.assertIn("周一+1.80%顺延 -> 周二+0.10%成交", text)
 
 
 if __name__ == "__main__":

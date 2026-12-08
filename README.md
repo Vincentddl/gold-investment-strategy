@@ -48,7 +48,7 @@ gold-investment-strategy/
 ```powershell
 py -m pip install -r requirements.txt
 
-# 1. 运行全部离线确定性单元测试与对账回归（107 项，含 G8 增强测试）
+# 1. 运行全部离线确定性单元测试与对账回归（108 项，含 G8 V2 执行增强测试）
 py tools/run_checks.py
 
 # 2. 运行 G8 增强版 5 周完整中文演示（含春节休市、B vs B_MONTHLY、现金计息与高溢价拦截）

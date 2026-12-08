@@ -2,14 +2,16 @@
 
 Preserves all v3.0-beta signal formulas and frozen parameters untouched while adding:
 1. Official-calendar-aware weekly continuity across full-holiday weeks (Spring Festival / National Day).
-2. Parallel `B_MONTHLY` shadow account (weekly signal & confirmation, monthly execution gate).
+2. Parallel `B_MONTHLY` shadow account (locks month ONLY on actual SETTLED/SKIPPED, retries if blocked).
 3. Immutable idle-cash yield accrual ledger (money-market / 511880 proxy, zero look-ahead).
-4. Zero-look-ahead ETF secondary-market buy-premium guard using lagged NAV * (Au_t / Au_{t-1}).
+4. Zero-look-ahead ETF buy-premium guard with T+1..T+N intra-week roll-forward retry (`order_deferrals`).
+5. Small-account friction reducers: nearest-lot rounding (`ROUND_HALF_UP` + cash cap) & `max_effective_fee_rate` guard.
+6. Overnight/weekend surge Gap Guard (`max_adverse_buy_gap`, 50% staged TWAP buy slice on >3% single-day spike).
 """
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 import json
 from pathlib import Path
 import sys
@@ -22,10 +24,11 @@ from core import D, canon, dec, digest, money, ts  # noqa: E402
 from integration import ASSETS, FROZEN, Integrated, confirm, factors  # noqa: E402
 
 ENHANCED_MODELS = ("A", "B", "B_MONTHLY", "C", "HOLD", "FIXED70")
+TERMINAL_ORDER_STATES = ("SETTLED", "SKIPPED", "EXPIRED", "BLOCKED_HIGH_PREMIUM", "BLOCKED")
 
 
 class EnhancedIntegrated(Integrated):
-    """Non-breaking extension of Integrated for forward shadow comparison & execution safety."""
+    """Non-breaking extension of Integrated for forward shadow comparison & execution optimization."""
 
     def __init__(self, path):
         super().__init__(path)
@@ -54,9 +57,19 @@ class EnhancedIntegrated(Integrated):
                 source TEXT NOT NULL,
                 UNIQUE(asset, close_at)
             );
+            CREATE TABLE IF NOT EXISTS order_deferrals(
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id TEXT NOT NULL REFERENCES orders(id),
+                from_due TEXT NOT NULL,
+                active_due TEXT NOT NULL,
+                retry_num INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                at TEXT NOT NULL,
+                UNIQUE(order_id, retry_num)
+            );
             """
         )
-        for table in ("cash_interest", "nav_reference"):
+        for table in ("cash_interest", "nav_reference", "order_deferrals"):
             for op in ("UPDATE", "DELETE"):
                 self.db.execute(
                     f"CREATE TRIGGER IF NOT EXISTS no_{op}_{table} BEFORE {op} ON {table} "
@@ -71,15 +84,34 @@ class EnhancedIntegrated(Integrated):
         *,
         cash_annual_rate: str = "0.018",
         max_buy_premium: str = "0.010",
+        max_premium_retries: int = 2,
+        lot_rounding: str = "nearest",
+        max_effective_fee_rate: str = "0.0015",
+        major_rebalance_threshold: str = "0.10",
+        max_adverse_buy_gap: str = "0.030",
     ):
-        """Initialize the 6 parallel accounts (adding B_MONTHLY) with execution safety guards."""
+        """Initialize the 6 parallel accounts with full G8 execution optimizations."""
         _, asset = ASSETS[branch]
         rate_dec = dec(cash_annual_rate)
         prem_dec = dec(max_buy_premium)
+        eff_fee_dec = dec(max_effective_fee_rate)
+        major_dec = dec(major_rebalance_threshold)
+        gap_dec = dec(max_adverse_buy_gap)
         if not D(0) <= rate_dec < D("0.20"):
             raise ValueError("invalid cash_annual_rate")
         if not D(0) <= prem_dec < D("0.20"):
             raise ValueError("invalid max_buy_premium")
+        if int(max_premium_retries) < 0 or int(max_premium_retries) > 5:
+            raise ValueError("invalid max_premium_retries")
+        if lot_rounding not in ("nearest", "floor"):
+            raise ValueError("lot_rounding must be 'nearest' or 'floor'")
+        if not D(0) <= eff_fee_dec < D("0.05"):
+            raise ValueError("invalid max_effective_fee_rate")
+        if not D(0) < major_dec <= D("1"):
+            raise ValueError("invalid major_rebalance_threshold")
+        if not D(0) <= gap_dec < D("0.20"):
+            raise ValueError("invalid max_adverse_buy_gap")
+
         cfg = dict(
             lot="0.00000001" if branch == "GLOBAL" else "100",
             commission="0.001" if branch == "GLOBAL" else "0.00025",
@@ -90,9 +122,14 @@ class EnhancedIntegrated(Integrated):
             max_delay_hours=24,
             cash_annual_rate=str(rate_dec),
             max_buy_premium=str(prem_dec),
+            max_premium_retries=int(max_premium_retries),
+            lot_rounding=lot_rounding if branch == "CNY" else "floor",
+            max_effective_fee_rate=str(eff_fee_dec) if branch == "CNY" else "0",
+            major_rebalance_threshold=str(major_dec),
+            max_adverse_buy_gap=str(gap_dec) if branch == "CNY" else "0",
             frozen=FROZEN,
             branch=branch,
-            schema="G8_ENHANCED_V1",
+            schema="G8_ENHANCED_V2",
         )
         ver_id = f"{branch}-G8E"
         with self.tx("setup_enhanced"):
@@ -122,10 +159,7 @@ class EnhancedIntegrated(Integrated):
         return rid
 
     def estimate_etf_premium(self, asset: str, due_close_at: str, etf_price: Decimal, asof: str):
-        """Zero-look-ahead secondary-market premium using lagged unit NAV * (Au_t / Au_{t-1}).
-
-        Returns (premium_decimal_or_None, diagnostic_dict).
-        """
+        """Zero-look-ahead secondary-market premium using lagged unit NAV * (Au_t / Au_{t-1})."""
         due_c, t = ts(due_close_at), ts(asof)
         ref = self.db.execute(
             "SELECT * FROM nav_reference WHERE asset=? AND close_at<? AND available_at<=? "
@@ -154,6 +188,39 @@ class EnhancedIntegrated(Integrated):
             "premium": str(premium.quantize(D("0.000001"))),
         }
 
+    def _active_due_for_order(self, oid: str) -> tuple[str, int]:
+        """Return (current_active_due, retries_used) for an order."""
+        d = self.db.execute(
+            "SELECT active_due, retry_num FROM order_deferrals WHERE order_id=? ORDER BY retry_num DESC LIMIT 1",
+            (oid,),
+        ).fetchone()
+        if d:
+            return d["active_due"], int(d["retry_num"])
+        return self.one("SELECT due FROM orders WHERE id=?", (oid,))[0], 0
+
+    def _month_already_completed(self, account: str, yyyy_mm: str) -> bool:
+        """True iff account already has a SETTLED, SKIPPED, or active PENDING/DEFERRED order in yyyy_mm."""
+        rows = self.db.execute("SELECT id, due FROM orders WHERE account=?", (account,)).fetchall()
+        for r in rows:
+            active_due, _ = self._active_due_for_order(r["id"])
+            st = self.state(r["id"])
+            if st in ("SETTLED", "SKIPPED") and (r["due"][:7] == yyyy_mm or active_due[:7] == yyyy_mm):
+                return True
+            if st in ("PENDING", "DEFERRED_HIGH_PREMIUM") and active_due[:7] == yyyy_mm:
+                return True
+        return False
+
+    def _expire_unresolved_before(self, account: str, cutoff_ts: str, asof: str):
+        """Ensure any stale deferred/pending order strictly before cutoff_ts is expired before new week planning."""
+        rows = self.db.execute("SELECT id FROM orders WHERE account=?", (account,)).fetchall()
+        for r in rows:
+            st = self.state(r["id"])
+            if st in TERMINAL_ORDER_STATES:
+                continue
+            active_due, _ = self._active_due_for_order(r["id"])
+            if active_due <= cutoff_ts:
+                self.event(r["id"], "EXPIRED", asof, "unsettled before next weekly cycle")
+
     def _is_calendar_consecutive(self, trend_asset: str, prior_observed: str, current_observed: str) -> bool:
         """True iff every intermediate Saturday between prior_observed and current_observed had 0 sessions."""
         p_dt = datetime.fromisoformat(prior_observed)
@@ -176,7 +243,7 @@ class EnhancedIntegrated(Integrated):
         return True
 
     def weekly_enhanced(self, branch: str, observed: str, asof: str):
-        """Holiday-safe weekly evaluation supporting 6 parallel accounts including B_MONTHLY."""
+        """Holiday-safe weekly evaluation supporting 6 parallel accounts including retry-aware B_MONTHLY."""
         o, t = ts(observed), ts(asof)
         dt = datetime.fromisoformat(o)
         week = dt.date().isoformat()
@@ -266,6 +333,8 @@ class EnhancedIntegrated(Integrated):
                 _, cfg = self.config(name)
                 if cfg.get("frozen") != FROZEN:
                     raise ValueError("frozen config mismatch")
+                self._expire_unresolved_before(name, o, t)
+
                 old = prev["models"][model] if prev and model in prev["models"] else {}
                 u = old.get("u", 0)
                 z = raw.get(model)
@@ -275,21 +344,19 @@ class EnhancedIntegrated(Integrated):
                 else:
                     target = 1.0 if model == "HOLD" else 0.7
 
-                last_exec_month = old.get("last_order_month")
                 should_schedule = True
                 if model == "HOLD" and prior:
                     should_schedule = False
-                elif model == "B_MONTHLY" and prior and last_exec_month == due_month:
+                elif model == "B_MONTHLY" and prior and self._month_already_completed(name, due_month):
                     should_schedule = False
 
                 oid = self.signal(name, o, round(target, 12), ids, t) if should_schedule else None
-                order_month = due_month if should_schedule else last_exec_month
                 result["models"][model] = dict(
                     raw=z,
                     u=u,
                     target=target,
                     order=oid,
-                    last_order_month=order_month,
+                    due_month=due_month,
                 )
 
             self.db.execute("INSERT INTO weekly VALUES(?,?,?,?)", (branch, week, o, canon(result)))
@@ -321,7 +388,6 @@ class EnhancedIntegrated(Integrated):
         if cash_before <= 0:
             return D(0)
 
-        # Compounded calendar-day yield matching Stage 8F convention: (1 + r)^(days/365) - 1
         factor = D(str((1.0 + float(annual_rate)) ** (days / 365.0) - 1.0))
         interest = money(cash_before * factor)
         cash_after = cash_before + interest
@@ -346,42 +412,44 @@ class EnhancedIntegrated(Integrated):
         return interest
 
     def execute_enhanced(self, oid: str, snapshot: str, asof: str):
-        """Execute an order with idle-cash interest accrual and zero-look-ahead buy-premium guard."""
+        """Execute an order with cash yield, premium retry, nearest-lot sizing, fee cap, and gap guard."""
         t = ts(asof)
         with self.tx("execute_enhanced"):
             order = self.one("SELECT * FROM orders WHERE id=?", (oid,))
             state = self.state(oid)
             if state == "SETTLED":
                 return dict(self.one("SELECT * FROM fills WHERE order_id=?", (oid,)))
-            if state in ("SKIPPED", "EXPIRED", "BLOCKED_HIGH_PREMIUM"):
+            if state in ("SKIPPED", "EXPIRED", "BLOCKED_HIGH_PREMIUM", "BLOCKED"):
                 return {"state": state}
 
             a, cfg = self.config(order["account"])
             s = self.one("SELECT * FROM snapshots WHERE id=?", (snapshot,))
-            due = order["due"]
-            if t < due or s["available_at"] > t or s["close_at"] != due or s["asset"] != a["asset"]:
+            active_due, retries_used = self._active_due_for_order(oid)
+
+            if t < active_due or s["available_at"] > t or s["close_at"] != active_due or s["asset"] != a["asset"]:
                 raise ValueError("wrong session or unavailable quote")
 
-            if (datetime.fromisoformat(t) - datetime.fromisoformat(due)).total_seconds() > float(
+            if (datetime.fromisoformat(t) - datetime.fromisoformat(active_due)).total_seconds() > float(
                 cfg["max_delay_hours"]
             ) * 3600:
                 self.event(oid, "EXPIRED", t, "execution window elapsed")
                 return {"state": "EXPIRED"}
 
             # 1. Accrue idle cash interest prior to sizing & settlement
-            self._accrue_cash_interest(a["id"], due, t)
+            self._accrue_cash_interest(a["id"], active_due, t)
 
             pos = self.one("SELECT * FROM positions WHERE account=?", (a["id"],))
-            if pos["last_close"] and due <= pos["last_close"]:
+            if pos["last_close"] and active_due <= pos["last_close"]:
                 raise ValueError("out of sequence or already marked")
 
             p = dec(s["price"])
             prev = self.db.execute(
                 "SELECT price FROM snapshots WHERE asset=? AND close_at<? AND available_at<=? "
                 "ORDER BY close_at DESC,available_at DESC LIMIT 1",
-                (a["asset"], due, t),
+                (a["asset"], active_due, t),
             ).fetchone()
-            if prev and abs(p / dec(prev[0]) - 1) > dec(cfg["max_jump"]):
+            daily_ret = (p / dec(prev[0]) - D(1)) if prev else D(0)
+            if prev and abs(daily_ret) > dec(cfg["max_jump"]):
                 self.event(oid, "BLOCKED", t, "abnormal price jump")
                 self.db.execute(
                     "INSERT INTO alerts(at,operation,detail) VALUES(?,?,?)",
@@ -392,21 +460,62 @@ class EnhancedIntegrated(Integrated):
             cash, units = dec(pos["cash"]), dec(pos["units"])
             nav = cash + units * p
             w = dec(self.one("SELECT target FROM signals WHERE id=?", (order["signal"],))[0])
+            cur_w = units * p / nav
+            weight_diff = abs(w - cur_w)
             lot = dec(cfg["lot"])
             rate = dec(cfg["commission"])
             minimum = dec(cfg["minimum"])
             slip = dec(cfg["slippage"])
+            rounding_mode = ROUND_HALF_UP if cfg.get("lot_rounding") == "nearest" else ROUND_DOWN
 
-            if abs(w - units * p / nav) < dec(cfg["buffer"]):
+            if weight_diff < dec(cfg["buffer"]):
                 q = D(0)
             else:
-                q = (w * nav / p / lot).to_integral_value(rounding=ROUND_DOWN) * lot - units
+                target_lots = (w * nav / p / lot).to_integral_value(rounding=rounding_mode)
+                q = target_lots * lot - units
 
-            # 2. Zero-look-ahead buy-premium guard (never blocks protective SELL orders!)
+            # 2. Zero-look-ahead buy-premium guard with T+1..T+N carry-forward retry!
             max_prem = dec(cfg.get("max_buy_premium", "0"))
+            max_retries = int(cfg.get("max_premium_retries", 0))
             if q > 0 and max_prem > 0 and a["asset"] == "518880":
-                prem, diag = self.estimate_etf_premium(a["asset"], due, p, t)
+                prem, diag = self.estimate_etf_premium(a["asset"], active_due, p, t)
                 if prem is not None and prem > max_prem:
+                    next_row = self.db.execute(
+                        "SELECT close_at FROM calendar WHERE asset=? AND close_at>? ORDER BY close_at LIMIT 1",
+                        (a["asset"], active_due),
+                    ).fetchone()
+                    # Defer to next session if within retry budget and within 6 calendar days of original due
+                    if (
+                        retries_used < max_retries
+                        and next_row is not None
+                        and (
+                            datetime.fromisoformat(next_row[0]).date()
+                            - datetime.fromisoformat(order["due"]).date()
+                        ).days
+                        <= 5
+                    ):
+                        new_retry = retries_used + 1
+                        detail = (
+                            f"buy deferred ({new_retry}/{max_retries}) to {next_row[0]}: "
+                            f"ETF premium {float(prem)*100:.2f}% > {float(max_prem)*100:.2f}%"
+                        )
+                        self.db.execute(
+                            "INSERT INTO order_deferrals(order_id,from_due,active_due,retry_num,reason,at) "
+                            "VALUES(?,?,?,?,?,?)",
+                            (oid, active_due, next_row[0], new_retry, detail, t),
+                        )
+                        self.event(oid, "DEFERRED_HIGH_PREMIUM", t, detail)
+                        self.db.execute(
+                            "INSERT INTO alerts(at,operation,detail) VALUES(?,?,?)",
+                            (t, "premium_defer", detail),
+                        )
+                        return {
+                            "state": "DEFERRED_HIGH_PREMIUM",
+                            "next_due": next_row[0],
+                            "retry_num": new_retry,
+                            "premium": str(prem),
+                        }
+
                     detail = f"buy blocked: ETF premium {float(prem)*100:.2f}% > {float(max_prem)*100:.2f}% ({canon(diag)})"
                     self.event(oid, "BLOCKED_HIGH_PREMIUM", t, detail)
                     self.db.execute(
@@ -415,46 +524,109 @@ class EnhancedIntegrated(Integrated):
                     )
                     return {"state": "BLOCKED_HIGH_PREMIUM", "premium": str(prem), "diagnostic": diag}
 
+            # 3. Overnight / Weekend Adverse Surge Gap Guard (50% staged TWAP slice on >3% single-day buy spike)
+            max_gap = dec(cfg.get("max_adverse_buy_gap", "0"))
+            gap_sliced = False
+            if q > 0 and max_gap > 0 and prev and daily_ret > max_gap:
+                half_lots = ((q / lot) / D(2)).to_integral_value(rounding=ROUND_DOWN)
+                q = half_lots * lot
+                gap_sliced = True
+                g_detail = f"adverse buy gap {float(daily_ret)*100:+.2f}% > +{float(max_gap)*100:.2f}%: sliced buy by 50% to {q}"
+                self.db.execute(
+                    "INSERT INTO alerts(at,operation,detail) VALUES(?,?,?)",
+                    (t, "gap_guard", g_detail),
+                )
+                if q == 0:
+                    self.event(oid, "SKIPPED", t, g_detail)
+                    return {"state": "SKIPPED", "reason": "gap_guard_single_lot"}
+
             fill = p * (1 + slip if q > 0 else 1 - slip)
             if q > 0:
                 cap = min(cash / (fill * (1 + rate)), max(D(0), cash - minimum) / fill)
                 q = min(q, (cap / lot).to_integral_value(rounding=ROUND_DOWN) * lot)
-            fee = money(max(minimum, abs(q) * fill * rate)) if q else D(0)
-            debit = money(q * fill) + fee
-            if q and (cash - debit < 0 or units + q < 0):
-                raise ValueError("insufficient funds")
+
             if not q:
                 self.event(oid, "SKIPPED", t, "buffer or lot constraint")
                 return {"state": "SKIPPED"}
 
+            fee = money(max(minimum, abs(q) * fill * rate))
+            notional = money(abs(q) * fill)
+
+            # 4. Small-account minimum-fee erosion guard (skip minor drift trades if effective fee rate > cap)
+            max_eff_fee = dec(cfg.get("max_effective_fee_rate", "0"))
+            major_thresh = dec(cfg.get("major_rebalance_threshold", "0.10"))
+            if max_eff_fee > 0 and notional > 0 and weight_diff < major_thresh:
+                eff_rate = fee / notional
+                if eff_rate > max_eff_fee:
+                    f_detail = (
+                        f"uneconomical micro-trade skipped: fee {fee}/{notional} "
+                        f"({float(eff_rate)*100:.2f}%) > {float(max_eff_fee)*100:.2f}% cap"
+                    )
+                    self.event(oid, "SKIPPED", t, f_detail)
+                    return {"state": "SKIPPED", "reason": "effective_fee_guard"}
+
+            debit = money(q * fill) + fee
+            if cash - debit < 0 or units + q < 0:
+                raise ValueError("insufficient funds")
+
             cash -= debit
             units += q
-            self.event(oid, "VALIDATED", t, "checks passed")
+            v_msg = "checks passed (50% gap-sliced)" if gap_sliced else "checks passed"
+            self.event(oid, "VALIDATED", t, v_msg)
             self.db.execute(
                 "INSERT INTO fills VALUES(?,?,?,?,?,?,?,?)",
                 (oid, snapshot, str(q), str(fill), str(fee), str(cash), str(units), t),
             )
             self.db.execute(
                 "UPDATE positions SET cash=?,units=?,last_close=? WHERE account=?",
-                (str(cash), str(units), due, a["id"]),
+                (str(cash), str(units), active_due, a["id"]),
             )
             self.event(oid, "SETTLED", t, "atomic fill and position update")
             return dict(self.one("SELECT * FROM fills WHERE order_id=?", (oid,)))
 
+    def _orders_due_on_session(self, account: str, close_at: str) -> list[str]:
+        """Return orders whose active_due (original due or deferred retry due) equals close_at."""
+        candidates = self.db.execute(
+            "SELECT id FROM orders WHERE account=? AND due<=? ORDER BY due",
+            (account, close_at),
+        ).fetchall()
+        matched = []
+        for r in candidates:
+            oid = r["id"]
+            active_due, _ = self._active_due_for_order(oid)
+            if active_due == close_at:
+                matched.append(oid)
+        return matched
+
+    def expire_enhanced(self, asof: str):
+        """Expire unresolved orders based on their current active_due (respecting deferrals)."""
+        t = ts(asof)
+        expired = []
+        with self.tx("expire_enhanced"):
+            for r in self.db.execute("SELECT * FROM orders ORDER BY due").fetchall():
+                if self.state(r["id"]) in TERMINAL_ORDER_STATES:
+                    continue
+                _, cfg = self.config(r["account"])
+                active_due, _ = self._active_due_for_order(r["id"])
+                if datetime.fromisoformat(t) - datetime.fromisoformat(active_due) > timedelta(
+                    hours=float(cfg["max_delay_hours"])
+                ):
+                    self.event(r["id"], "EXPIRED", t, "missing or late quote; no fill")
+                    expired.append(r["id"])
+        return expired
+
     def settle_session_enhanced(self, asset: str, close_at: str, snapshot: str, asof: str):
-        """Settle all enhanced accounts for a trading session (including idle cash interest on no-order weeks)."""
+        """Settle all enhanced accounts for a trading session (including deferred T+1 retry orders)."""
         c, t = ts(close_at), ts(asof)
         out = {}
-        self.expire(t)
+        self.expire_enhanced(t)
         for a in self.db.execute("SELECT id FROM accounts WHERE asset=? ORDER BY id", (asset,)).fetchall():
             name = a[0]
             try:
-                orders = self.db.execute(
-                    "SELECT id FROM orders WHERE account=? AND due=?", (name, c)
-                ).fetchall()
-                if orders:
-                    for order in orders:
-                        self.execute_enhanced(order[0], snapshot, t)
+                oids = self._orders_due_on_session(name, c)
+                if oids:
+                    for oid in oids:
+                        self.execute_enhanced(oid, snapshot, t)
                 else:
                     with self.tx("accrue_no_order"):
                         self._accrue_cash_interest(name, c, t)
@@ -464,7 +636,7 @@ class EnhancedIntegrated(Integrated):
         return out
 
     def _mark_allowing_premium_hold(self, account: str, snapshot: str, t: str):
-        """Mark account NAV after terminal states (including BLOCKED_HIGH_PREMIUM)."""
+        """Mark account NAV after session orders have settled, been terminal-blocked, or deferred to a future day."""
         with self.tx("mark_enhanced"):
             a, _ = self.config(account)
             s = self.one("SELECT * FROM snapshots WHERE id=?", (snapshot,))
@@ -484,14 +656,19 @@ class EnhancedIntegrated(Integrated):
                 or (p["last_close"] and c < p["last_close"])
             ):
                 raise ValueError("invalid valuation sequence")
-            pending = self.db.execute(
-                "SELECT o.id FROM orders o WHERE o.account=? AND o.due<=? AND "
-                "(SELECT state FROM events WHERE order_id=o.id ORDER BY seq DESC LIMIT 1) "
-                "NOT IN ('SETTLED','SKIPPED','EXPIRED','BLOCKED_HIGH_PREMIUM')",
-                (account, c),
-            ).fetchone()
-            if pending:
-                raise ValueError("unresolved order before mark")
+
+            # Verify no unresolved order remains whose active_due <= c
+            rows = self.db.execute(
+                "SELECT id FROM orders WHERE account=? AND due<=?", (account, c)
+            ).fetchall()
+            for r in rows:
+                st = self.state(r["id"])
+                if st in TERMINAL_ORDER_STATES:
+                    continue
+                active_due, _ = self._active_due_for_order(r["id"])
+                if active_due <= c:
+                    raise ValueError("unresolved order before mark")
+
             value = money(dec(p["cash"]) + dec(p["units"]) * dec(s["price"]))
             self.db.execute(
                 "INSERT INTO nav VALUES(?,?,?,?,?,?)",
