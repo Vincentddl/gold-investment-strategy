@@ -1,6 +1,6 @@
 # 黄金投资策略研究与纸面执行（v3.0-beta 冻结版）
 
-> **v3.1-rc1 候选修订**：[完整复盘、基准复算和前向验收方案](docs/REVIEW_V31_RC1.md)。冻结信号不变。G8 收盘演示仅供研究，不能作为盘中下单指令。
+> **v3.1-rc2 候选修订**：[完整复盘、基准复算和四组纸面跟踪](docs/REVIEW_V31_RC2.md)。冻结信号不变。G8 收盘演示仅供研究，不能作为盘中下单指令。
 
 > 本仓库收录黄金投资策略从知乎原文拆解、八轮实证回测与纠偏、参数冻结（v3.0-beta）到 CNY 隔离纸面执行（G7）的完整文档、可执行引擎与校验脚本。
 > [完整项目归档与原始数据下载（Release）](https://github.com/Vincentddl/gold-investment-strategy/releases/tag/research-archive-20261207)

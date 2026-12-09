@@ -25,7 +25,7 @@ if __name__=="__main__":
         ("tools","test_strategy_formula_demo","test_paper_quote_guard"),
     ]
     if args.with_artifacts:
-        checks.extend((("engine/G7_7","test_availability"),("engine/G7_8","test_first_week")))
+        checks.extend((("engine/G7_7","test_availability"),("engine/G7_8","test_first_week"),("tools","test_cny_paper_cycle")))
     for check in checks:
         status=run(*check)
         if status:
